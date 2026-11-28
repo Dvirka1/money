@@ -2527,17 +2527,24 @@ async function ocrReceipt(cv,alt){
 
 /* --- קריאה מדויקת בענן: הסריקה נשלחת לפונקציה בשרת שלנו, שמעבירה אותה ל-Gemini ומחזירה פריטים מסודרים.
    המפתח של Gemini נמצא רק בשרת. אם השירות לא זמין (אין אינטרנט, אין מפתח, נגמרה המכסה היומית) עוברים לקריאה בתוך המכשיר --- */
-async function aiReceipt(cv){
+/* הסבר קצר למה הקריאה המדויקת לא הצליחה */
+function aiErrText(e){
+  return e===429?'נגמרה המכסה היומית לקריאה המדויקת':e===503?'השירות של גוגל עמוס כרגע, אפשר לנסות שוב בעוד כמה דקות':e==='timeout'||e===504||e===546?'הקריאה המדויקת לקחה יותר מדי זמן':e==='net'?'אין חיבור לשרת':e===501?'המפתח של Gemini לא מוגדר בשרת':e===403||e===401?'אין הרשאה לקריאה המדויקת':`הקריאה המדויקת לא הצליחה (${e})`;
+}
+async function aiReceipt(cv,onSlow){
   if(!sb||!sb.functions) return null;
   try{await loadFixes()}catch(e){}
   /* תמונה בגודל סביר: הצד הארוך עד 2200 פיקסלים */
   const k=Math.min(1,2600/Math.max(cv.width,cv.height));let c=cv;
   if(k<1){c=document.createElement('canvas');c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(cv,0,0,c.width,c.height)}
   const image=c.toDataURL('image/jpeg',0.9).split(',')[1];if(c!==cv) freeCv(c);
-  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),45000);
+  /* השרת מנסה כמה מודלים ועוצר לבד אחרי פחות משתי דקות. כאן מחכים קצת יותר מזה */
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),130000),slow=onSlow?setTimeout(onSlow,15000):0;
   let r;
-  try{r=await sb.functions.invoke('receipt-ai',{body:{image,mime:'image/jpeg',hints:fixHints()},signal:ctl.signal})}finally{clearTimeout(to)}
-  if(r.error||!r.data||!r.data.data) return {err:r.error&&r.error.context&&r.error.context.status||'x'};
+  try{r=await sb.functions.invoke('receipt-ai',{body:{image,mime:'image/jpeg',hints:fixHints()},signal:ctl.signal})}
+  catch(e){return {err:ctl.signal.aborted?'timeout':'net'}}
+  finally{clearTimeout(to);clearTimeout(slow)}
+  if(r.error||!r.data||!r.data.data) return {err:r.error&&r.error.context&&r.error.context.status||(ctl.signal.aborted?'timeout':'x')};
   return aiToParsed(r.data.data,r.data.model);
 }
 function aiToParsed(d,model){
@@ -2739,14 +2746,14 @@ async function rcScan(){
       rcProg('קורא את הקבלה...',.3);
       /* למודל שולחים את הצילום החתוך והמיושר בצבע, בלי ההלבנה (היא עוזרת לקריאה במכשיר, אבל מוחקת פרטים) */
       let pl=null;try{pl=scScan(s.img,s.quad,s.rot,{plain:true,cap:6e6})}catch(e){pl=null}
-      try{ai=await aiReceipt(pl&&!pl.blank?pl.canvas:sc.canvas)}catch(e){ai={err:'net'}}
+      try{ai=await aiReceipt(pl&&!pl.blank?pl.canvas:sc.canvas,()=>rcProg('הקריאה לוקחת יותר זמן מהרגיל, עוד רגע...',.5))}catch(e){ai={err:'net'}}
       if(pl) freeCv(pl.canvas);
     }
     if(my!==rcSeq){freeCv(sc.canvas);return}
     if(ai&&!ai.err&&(ai.items.length||ai.best)) p=ai;
     else try{p=await ocrReceipt(sc.canvas,()=>scScan(s.img,s.quad,s.rot,{plain:true,cap:4.5e6}))}catch(e){failed=true}
     const secs=Math.max(1,Math.round((Date.now()-t0)/1000));
-    const note=p&&p.ai?`נקראה בקריאה המדויקת, ${secs} שניות`:`סריקה ${sc.w}×${sc.h}, קריאה במכשיר ${secs} שניות`+(ai&&ai.err?(ai.err===429?' (נגמרה המכסה היומית לקריאה המדויקת)':` (הקריאה המדויקת לא הצליחה: ${ai.err})`):'');
+    const note=p&&p.ai?`נקראה בקריאה המדויקת, ${secs} שניות`:`סריקה ${sc.w}×${sc.h}, קריאה במכשיר ${secs} שניות`+(ai&&ai.err?` (${aiErrText(ai.err)})`:'');
     freeCv(sc.canvas);
     if(my!==rcSeq) return;
     rcFill(p,failed); $('rcnote').textContent=note;
@@ -2970,7 +2977,7 @@ $('rvread').onclick=async()=>{
     if(navigator.onLine!==false){
       st('קורא את הפריטים בקריאה המדויקת...');
       const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);
-      let ai=null;try{ai=await aiReceipt(c)}catch(e){ai={err:'net'}}finally{freeCv(c)}
+      let ai=null;try{ai=await aiReceipt(c,()=>st('הקריאה המדויקת לוקחת יותר זמן מהרגיל, עוד רגע...'))}catch(e){ai={err:'net'}}finally{freeCv(c)}
       if(!rvCur||rvCur.id!==cur.id) return;
       if(ai&&!ai.err&&ai.items.length){
         const orig=slim(ai.items),n=applyFixes(ai.items,cur.store||'');
@@ -2995,7 +3002,7 @@ $('rvread').onclick=async()=>{
     if(!it.items.length){st('לא זיהיתי פריטים בתמונה. אפשר להוסיף שורות ידנית.');return}
     {const orig=slim(it.items);try{await loadFixes()}catch(e){}applyFixes(it.items,cur.store||'');cur.reading={src:'device',model:null,orig,shown:slim(it.items)}}
     rvBox.set(it.items); $('rvisave').hidden=false;
-    st(`נקראו ${it.items.length} פריטים בקריאה במכשיר${aiErr?(aiErr===429?' (נגמרה המכסה היומית לקריאה המדויקת)':` (הקריאה המדויקת לא הצליחה: ${aiErr})`):''}. בדקו אותם ולחצו על "שמירת הפירוט".`);
+    st(`נקראו ${it.items.length} פריטים בקריאה במכשיר${aiErr&&aiErr!=='empty'?` (${aiErrText(aiErr)})`:''}. בדקו אותם ולחצו על "שמירת הפירוט".`);
   }catch(e){st('הקריאה נכשלה. אפשר להוסיף שורות ידנית')}
   finally{
     rcBusy=false;$('rvread').disabled=false;tessLog=prevLog;
