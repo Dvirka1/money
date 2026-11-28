@@ -721,6 +721,87 @@ $('rcdk').addEventListener('change',()=>{$('rcdw').hidden=!$('rcdk').checked;rcD
 $('rcdt').addEventListener('change',rcDocKind);
 function rcDocKind(){$('rcduw').hidden=$('rcdt').value!=='warranty';if($('rcdt').value==='warranty'&&!$('rcdu').value){const [y,m,d]=($('rcd').value||todayStr()).split('-').map(Number);$('rcdu').value=`${y+1}-${pad(m)}-${pad(d)}`}}
 
+/* ---------- למידה מתיקונים: כל קריאה נשמרת לצד מה שנשמר בסוף, ומה שתוקן נלמד להבא ---------- */
+let fixes=null,fixesAt=0;
+async function loadFixes(force){
+  if(!sb||!authed) return [];
+  if(!force&&fixes&&Date.now()-fixesAt<300000) return fixes;
+  const {data,error}=await sb.from('item_fixes').select('*').order('n',{ascending:false}).limit(500);
+  if(!error){fixes=data||[];fixesAt=Date.now()}
+  return fixes||[];
+}
+/* רמזים לקריאה המדויקת: תיקוני שמות שנלמדו, מהנפוץ לנדיר */
+function fixHints(){return (fixes||[]).filter(f=>f.fixed_name&&f.raw_name).slice(0,40).map(f=>`${f.raw_name} => ${f.fixed_name}`.replace(/[\r\n]+/g,' ').slice(0,120))}
+/* מחיל על קריאה חדשה את מה שנלמד: שמות שתוקנו בעבר, ומוצרים שנמכרים ביחידות. מחזיר כמה שמות תוקנו */
+function applyFixes(items,store){
+  if(!fixes||!fixes.length||!items) return 0;
+  const byKey=new Map(fixes.map(f=>[f.raw_key,f]));let n=0;
+  items.forEach(it=>{
+    if(it.disc||!it.name) return;
+    let f=byKey.get(nameKey(it.name));
+    if(!f||!f.fixed_name){
+      /* קריאה דומה מאוד באותה רשת (שם של שתי מילים לפחות) */
+      const inf=nameInfo(it.name);f=null;
+      if(inf.words.length>=2){let bs=0;fixes.forEach(x=>{if(!x.fixed_name||!x.raw_name||!store||x.store!==store) return;const s=nameSim(nameInfo(x.raw_name),inf);if(s>bs){bs=s;f=x}});if(bs<0.9) f=null}
+    }
+    if(f&&f.fixed_name&&f.fixed_name!==it.name){it.name=f.fixed_name;it.learned=true;n++}
+    const u=byKey.get('u|'+nameKey(it.name));
+    if(u&&u.unit==='u'&&!it.unit&&Number.isInteger(Number(it.qty)||1)) it.unit='u';
+  });
+  return n;
+}
+const slim=a=>(a||[]).slice(0,150).map(x=>({name:String(x.name||'').slice(0,80),qty:Number(x.qty)||1,price:Number(x.price),unit:x.unit||null,disc:!!x.disc}));
+/* מה שהקריאה הציגה מול מה שנשמר: התאמת שורות לפי מחיר ושם */
+function readingDiff(shown,final){
+  const R=(shown||[]).filter(x=>!x.disc&&x.name).map((x,i)=>({...x,i,used:false})),F=(final||[]).filter(x=>!x.disc&&x.name);
+  const pairs=[];let ok=0,nf=0,pf=0,added=0;
+  F.forEach((f,fi)=>{
+    const same=r=>Math.abs(Number(r.price)-Number(f.price))<0.005;
+    const m=R.find(r=>!r.used&&same(r)&&nameKey(r.name)===nameKey(f.name))||R.find(r=>!r.used&&same(r))||R.find(r=>!r.used&&nameKey(r.name)===nameKey(f.name))||R.find(r=>!r.used&&r.i===fi);
+    if(!m){added++;return}
+    m.used=true;
+    const nc=nameKey(m.name)!==nameKey(f.name),pc=!same(m);
+    if(nc)nf++;if(pc)pf++;if(!nc&&!pc)ok++;
+    pairs.push({r:m,f,nc,pc});
+  });
+  return {pairs,ok,nf,pf,added,removed:R.filter(r=>!r.used).length};
+}
+/* אחרי שמירה: לומדים מהתיקונים ושומרים את תוצאת הקריאה */
+async function learnFrom(reading,final,txId,store){
+  if(!reading||!sb) return;
+  try{
+    const d=readingDiff(reading.shown,final),learn=[];
+    d.pairs.forEach(p=>{
+      /* שם שתוקן בשורה שהמחיר שלה זהה: זו אותה שורה, והשם שנקרא היה שגוי */
+      if(p.nc&&!p.pc&&p.f.name.trim().length>=2) learn.push({raw_key:nameKey(p.r.name),raw_name:p.r.name.slice(0,120),fixed_name:p.f.name.trim().slice(0,120),store:store||null});
+      /* פרי או ירק שסומן כנמכר ביחידות או במשקל */
+      if(p.f.unit&&!p.r.unit&&isProduce(nameInfo(p.f.name))) learn.push({raw_key:'u|'+nameKey(p.f.name),raw_name:null,fixed_name:null,unit:p.f.unit,store:null});
+    });
+    if(learn.length){const r=await sb.rpc('learn_fixes',{fixes:learn.slice(0,60)});if(!r.error) fixesAt=0}
+    await sb.from('ocr_feedback').insert({tx_id:txId||null,store:(store||'').slice(0,60)||null,src:reading.src,model:reading.model||null,
+      raw_n:(reading.orig||[]).filter(x=>!x.disc).length,final_n:(final||[]).filter(x=>!x.disc).length,ok_n:d.ok,name_fixed:d.nf,price_fixed:d.pf,added:d.added,removed:d.removed,
+      raw:slim(reading.orig),final:slim(final)});
+  }catch(e){}
+}
+/* כרטיס בהגדרות: כמה מדויקת הקריאה, ומה נלמד */
+async function renderLearn(){
+  if(!sb||!authed) return;
+  const [fb,fx]=await Promise.all([sb.from('ocr_feedback').select('ok_n,final_n,name_fixed,price_fixed,added,removed,src,created_at').order('created_at',{ascending:false}).limit(60),loadFixes(true)]);
+  const rows=(fb.data||[]).filter(r=>r.final_n>0);
+  const acc=a=>{const t=a.reduce((s,r)=>s+r.final_n,0);return t?Math.round(a.reduce((s,r)=>s+r.ok_n,0)/t*100):null};
+  const recent=acc(rows.slice(0,10)),older=rows.length>=15?acc(rows.slice(10,30)):null;
+  let h=rows.length?`<p style="margin:0"><b class="big">${recent}%</b> מהשורות נקראו נכון בלי תיקון, ב-${Math.min(10,rows.length)} הקבלות האחרונות${older!=null?` (לפני כן: ${older}%)`:''}.</p>`:'<p class="hint" style="margin:0">עוד לא נשמרו קבלות עם פירוט. אחרי כל קבלה שתבדקו ותתקנו, הקריאה תלמד מהתיקונים.</p>';
+  const nm=(fx||[]).filter(f=>f.fixed_name),un=(fx||[]).filter(f=>f.unit&&!f.fixed_name);
+  h+=`<p class="hint">כשמתקנים שם של פריט וההוצאה נשמרת, התיקון נשמר. בקבלות הבאות הוא מוחל לבד, ונשלח גם לקריאה המדויקת כדי שתזהה את השם הנכון. כשמסמנים פרי או ירק שנמכר ביחידות, לא נשאל עליו שוב.</p>`;
+  if(nm.length||un.length) h+=`<details class="scg"><summary>מה נלמד (${nm.length===1?'שם אחד':nm.length+' שמות'}${un.length?`, ${un.length===1?'מוצר אחד שנמכר':un.length+' מוצרים שנמכרים'} ביחידות או במשקל`:''})</summary>${nm.slice(0,80).map(f=>`<div class="li"><div><b>${esc(f.fixed_name)}</b><br><small>נקרא "${esc(f.raw_name||'')}"${f.store?' ב'+esc(f.store):''} · ${f.n} ${f.n===1?'פעם':'פעמים'}</small></div><button class="lb" type="button" data-fx="${esc(f.id)}">מחיקה</button></div>`).join('')}${un.slice(0,40).map(f=>`<div class="li"><div><b>${esc(f.raw_key.slice(2))}</b><br><small>נמכר ${f.unit==='u'?'ביחידות':'במשקל'}</small></div><button class="lb" type="button" data-fx="${esc(f.id)}">מחיקה</button></div>`).join('')}</details>`;
+  $('lrn').innerHTML=h;
+}
+$('lrn').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-fx]');if(!b||!confirmTwice(b,'למחוק?')) return;
+  const {error}=await sb.from('item_fixes').delete().eq('id',b.dataset.fx);
+  flash(error?'לא ניתן למחוק':'התיקון נמחק ולא יוחל יותר');fixesAt=0;renderLearn();
+});
+
 /* ---------- יעדי חיסכון ---------- */
 let goals=[],gmoves=[];
 async function loadGoals(){
@@ -1024,7 +1105,7 @@ function show(){
   if(cur==='v-gl'&&authed) loadGoals();
   if(cur==='v-rp'&&authed) loadReports();
   if(cur==='v-dc'&&authed) loadDocs();
-  if(cur==='v-set'&&authed){loadBackups();loadKeys()}
+  if(cur==='v-set'&&authed){loadBackups();loadKeys();renderLearn()}
   if(cur!=='v-rc'&&tw&&!rcBusy){tw.terminate();tw=null} /* משחרר זיכרון של מנוע הקריאה */
 }
 $('gear').onclick=()=>{location.hash='settings'};
@@ -2448,13 +2529,14 @@ async function ocrReceipt(cv,alt){
    המפתח של Gemini נמצא רק בשרת. אם השירות לא זמין (אין אינטרנט, אין מפתח, נגמרה המכסה היומית) עוברים לקריאה בתוך המכשיר --- */
 async function aiReceipt(cv){
   if(!sb||!sb.functions) return null;
+  try{await loadFixes()}catch(e){}
   /* תמונה בגודל סביר: הצד הארוך עד 2200 פיקסלים */
   const k=Math.min(1,2600/Math.max(cv.width,cv.height));let c=cv;
   if(k<1){c=document.createElement('canvas');c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(cv,0,0,c.width,c.height)}
   const image=c.toDataURL('image/jpeg',0.9).split(',')[1];if(c!==cv) freeCv(c);
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),45000);
   let r;
-  try{r=await sb.functions.invoke('receipt-ai',{body:{image,mime:'image/jpeg'},signal:ctl.signal})}finally{clearTimeout(to)}
+  try{r=await sb.functions.invoke('receipt-ai',{body:{image,mime:'image/jpeg',hints:fixHints()},signal:ctl.signal})}finally{clearTimeout(to)}
   if(r.error||!r.data||!r.data.data) return {err:r.error&&r.error.context&&r.error.context.status||'x'};
   return aiToParsed(r.data.data,r.data.model);
 }
@@ -2672,6 +2754,12 @@ async function rcScan(){
 }
 function rcFill(p,failed){
   p=p||{best:null,alts:[],conf:'none',date:null,merchant:'',guess:null};
+  /* הקריאה המקורית נשמרת לצד מה שיישמר בסוף, ומה שנלמד בעבר מוחל עליה */
+  let learned=0;
+  if(!failed&&p.items&&p.items.length){
+    const orig=slim(p.items);learned=applyFixes(p.items,storeOf(p.merchant||''));
+    rc.reading={src:p.ai?'ai':'device',model:p.ai||null,orig,shown:slim(p.items)};
+  }else rc.reading=null;
   rc.guess=p.guess; rc.conf=p.conf;
   rcProg(failed?'לא הצלחתי לקרוא את הקבלה':'הקבלה נקראה',1);
   $('rcform').hidden=false;
@@ -2690,6 +2778,7 @@ function rcFill(p,failed){
     if(p.conf==='none') why.push('לא זיהיתי סכום. הקלידו אותו לפי התמונה.');
     else if(p.conf!=='high') why.push('לא בטוחה בסכום, כדאי לבדוק אותו מול התמונה.');
     if(!p.date) why.push('לא זיהיתי תאריך, נבחר היום.');
+    if(learned) why.push(learned===1?'שם של פריט אחד תוקן לפי תיקון שעשיתם בעבר.':`שמות של ${learned} פריטים תוקנו לפי תיקונים שעשיתם בעבר.`);
   }
   $('rcwhy').innerHTML=why.map(esc).join('<br>');
   rcItems.set(p.items||[]);
@@ -2772,6 +2861,7 @@ $('rcsave').onclick=async()=>{
     if(key&&(!g||g.c!==c)) await saveRule(key,c);
     const li=rcItems.get();
     const itemsOk=await saveItems(txId,li,{store:storeOf(merchant),cat:c,t:when,by:user});
+    if(itemsOk&&li.length&&rc.reading) learnFrom(rc.reading,li,txId,storeOf(merchant));
     let docOk=null;
     if($('rcdk').checked){
       const k=$('rcdt').value,u=$('rcdu').value;
@@ -2794,6 +2884,7 @@ $('rcdup').addEventListener('click',async e=>{
     const li=rcItems.get(),ex=(rc.dup||[]).find(d=>d.id===b.dataset.id);
     let itemsOk=true;
     if(li.length&&ex) itemsOk=await saveItems(ex.id,li,{store:storeOf($('rcm').value||ex.note||''),cat:ex.c,t:Number(ex.t),by:user});
+    if(li.length&&ex&&itemsOk&&rc.reading) learnFrom(rc.reading,li,ex.id,storeOf($('rcm').value||ex.note||''));
     flash(`הקבלה צורפה להוצאה הקיימת (${b.dataset.i}). לא נוספה הוצאה חדשה`+(li.length&&ex?(itemsOk?`. נשמרו ${li.length} פריטים`:'. פירוט הפריטים לא נשמר'):'')); rcClear(); await load(); loadReceipts();
   }finally{rcSaving=false;b.disabled=false}
 });
@@ -2857,6 +2948,7 @@ $('rvisave').onclick=async()=>{
     const ok=await saveItems(cur.id,li,{store:cur.store||storeOf(cur.n||''),cat:cur.c||'',t:cur.t||Date.now(),by:user});
     if(!ok){$('rvist').textContent='לא ניתן לשמור את הפירוט. בדקו חיבור לאינטרנט';return}
     if(old.length) await sb.from('receipt_items').delete().in('id',old); /* מוחקים את הישנות רק אחרי שהחדשות נשמרו */
+    if(cur.reading&&li.length){learnFrom(cur.reading,li,cur.id,cur.store||storeOf(cur.n||''));cur.reading=null}
     itemsDirty=true;
     $('rvist').textContent=li.length?`נשמרו ${li.length} פריטים`:'הפירוט נמחק';
     if(rvCur&&rvCur.id===cur.id) await rvLoadItems(cur.id);
@@ -2881,8 +2973,10 @@ $('rvread').onclick=async()=>{
       let ai=null;try{ai=await aiReceipt(c)}catch(e){ai={err:'net'}}finally{freeCv(c)}
       if(!rvCur||rvCur.id!==cur.id) return;
       if(ai&&!ai.err&&ai.items.length){
+        const orig=slim(ai.items),n=applyFixes(ai.items,cur.store||'');
+        cur.reading={src:'ai',model:ai.ai||null,orig,shown:slim(ai.items)};
         rvBox.set(ai.items);$('rvisave').hidden=false;
-        st(`נקראו ${ai.items.length} פריטים בקריאה המדויקת. בדקו אותם ולחצו על "שמירת הפירוט".`);return;
+        st(`נקראו ${ai.items.length} פריטים בקריאה המדויקת${n?`, ו-${n} שמות תוקנו לפי תיקונים קודמים`:''}. בדקו אותם ולחצו על "שמירת הפירוט".`);return;
       }
       aiErr=ai&&ai.err?ai.err:'empty';
     }
@@ -2899,6 +2993,7 @@ $('rvread').onclick=async()=>{
     if(!it.items.length&&det.ok){st('מנסה שוב על כל התמונה...');it=await run(SC_FULL())}
     if(!rvCur||rvCur.id!==cur.id) return;
     if(!it.items.length){st('לא זיהיתי פריטים בתמונה. אפשר להוסיף שורות ידנית.');return}
+    {const orig=slim(it.items);try{await loadFixes()}catch(e){}applyFixes(it.items,cur.store||'');cur.reading={src:'device',model:null,orig,shown:slim(it.items)}}
     rvBox.set(it.items); $('rvisave').hidden=false;
     st(`נקראו ${it.items.length} פריטים בקריאה במכשיר${aiErr?(aiErr===429?' (נגמרה המכסה היומית לקריאה המדויקת)':` (הקריאה המדויקת לא הצליחה: ${aiErr})`):''}. בדקו אותם ולחצו על "שמירת הפירוט".`);
   }catch(e){st('הקריאה נכשלה. אפשר להוסיף שורות ידנית')}
