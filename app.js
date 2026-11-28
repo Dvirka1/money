@@ -2534,10 +2534,10 @@ function aiErrText(e){
 async function aiReceipt(cv,onSlow){
   if(!sb||!sb.functions) return null;
   try{await loadFixes()}catch(e){}
-  /* תמונה בגודל סביר: הצד הארוך עד 2200 פיקסלים */
-  const k=Math.min(1,2600/Math.max(cv.width,cv.height));let c=cv;
+  /* תמונה בגודל סביר: הצד הארוך עד 2000 פיקסלים. תמונה גדולה יותר רק מאטה את הקריאה */
+  const k=Math.min(1,2000/Math.max(cv.width,cv.height));let c=cv;
   if(k<1){c=document.createElement('canvas');c.width=Math.round(cv.width*k);c.height=Math.round(cv.height*k);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(cv,0,0,c.width,c.height)}
-  const image=c.toDataURL('image/jpeg',0.9).split(',')[1];if(c!==cv) freeCv(c);
+  const image=c.toDataURL('image/jpeg',0.85).split(',')[1];if(c!==cv) freeCv(c);
   /* השרת מנסה כמה מודלים ועוצר לבד אחרי פחות משתי דקות. כאן מחכים קצת יותר מזה */
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),130000),slow=onSlow?setTimeout(onSlow,15000):0;
   let r;
