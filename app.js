@@ -35,6 +35,8 @@ let mode='e',last=null,timer,user=lget('budget-user',''),logN=20,busy=false,logH
 const T0=new Date();
 let viewY=T0.getFullYear(),viewM=T0.getMonth(),ck=curKey();
 const isCur=()=>{const d=new Date();return viewY===d.getFullYear()&&viewM===d.getMonth()};
+/* אפשר לדפדף עד חודש אחד קדימה, כדי לראות הכנסות שכבר נרשמו לחודש הבא */
+const isNext=()=>{const d=new Date(),n=new Date(d.getFullYear(),d.getMonth()+1,1);return viewY*12+viewM>=n.getFullYear()*12+n.getMonth()};
 function goCur(){const n=new Date();viewY=n.getFullYear();viewM=n.getMonth()}
 
 /* ---------- toast ---------- */
@@ -135,7 +137,7 @@ function splitParts(o){
 async function setDel(id,on){
   if(!user){flash('בחרו קודם מי מתעד');return false}
   const p=on?{del:true,del_by:user,del_t:Date.now()}:{del:false,del_by:null,del_t:null};
-  const x=tx.find(t=>t.id===id)||pplTx.find(t=>t.id===id);
+  const x=tx.find(t=>t.id===id)||pplTx.find(t=>t.id===id)||srTx.find(t=>t.id===id);
   /* חשבון שחולק לשני חודשים: שני החצאים נמחקים ומשוחזרים יחד */
   const {error}=x&&x.grp?await sb.from('tx').update(p).eq('grp',x.grp):await sb.from('tx').update(p).eq('id',id);
   if(error){flash('לא ניתן לעדכן. בדקו חיבור לאינטרנט');return false}
@@ -163,7 +165,7 @@ function render(){
     else{exp+=x.a;const i=CATS.indexOf(x.c);if(i>=0)sums[i]+=x.a}
   });
   $('mon').textContent=monthName(viewY,viewM);
-  $('mnext').disabled=cur; $('mback').hidden=cur;
+  const nx=isNext();$('mnext').disabled=nx; $('mback').hidden=cur;
   $('tl').textContent=cur?'סך הוצאות החודש':'סך הוצאות'; $('il').textContent=cur?'הכנסות החודש':'הכנסות';
   $('total').textContent=money(exp); $('inc').textContent=money(inc);
   $('bal').textContent=money(inc-exp); $('bal').classList.toggle('neg',inc-exp<0);
@@ -230,7 +232,7 @@ $('rem').addEventListener('click',async e=>{
 /* ---------- month navigation ---------- */
 function gotoMonth(y,m){viewY=y;viewM=m;logN=20;tx=[];busy=true;render();load()}
 $('mprev').onclick=()=>{const d=new Date(viewY,viewM-1,1);gotoMonth(d.getFullYear(),d.getMonth())};
-$('mnext').onclick=()=>{if(isCur())return;const d=new Date(viewY,viewM+1,1);gotoMonth(d.getFullYear(),d.getMonth())};
+$('mnext').onclick=()=>{if(isNext())return;const d=new Date(viewY,viewM+1,1);gotoMonth(d.getFullYear(),d.getMonth())};
 $('mback').onclick=()=>{const n=new Date();gotoMonth(n.getFullYear(),n.getMonth())};
 
 /* ---------- entry ---------- */
@@ -242,7 +244,8 @@ function syncEntry(){
 }
 amt.addEventListener('input',()=>{clean(amt);syncEntry()});
 function setMode(m){
-  mode=m; $('te').setAttribute('aria-pressed',m==='e'); $('ti').setAttribute('aria-pressed',m==='i'); syncEntry();
+  mode=m; $('te').setAttribute('aria-pressed',m==='e'); $('ti').setAttribute('aria-pressed',m==='i');
+  $('incm').hidden=m!=='i'; setIncNext(false); syncEntry();
 }
 $('te').onclick=()=>setMode('e'); $('ti').onclick=()=>setMode('i');
 async function commit(o,text){
@@ -264,8 +267,16 @@ $('igrid').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
   const a=parseFloat(amt.value); if(!(a>0)) return;
   const c=ICATS[+b.dataset.i];
+  /* הכנסה לחודש הבא (למשל תלוש שכבר ידוע): נרשמת ב-1 לחודש הבא */
+  if(incNext){const n=new Date(),d=new Date(n.getFullYear(),n.getMonth()+1,1,9);
+    commit({type:'i',a,c,t:d.getTime()},`נשמרה הכנסה של ${money(a)} (${c}) ל${monthName(d.getFullYear(),d.getMonth())}. רואים אותה בחץ לחודש הבא`);setIncNext(false);return}
   commit({type:'i',a,c,t:Date.now()},`נשמרה הכנסה של ${money(a)} (${c})`);
 });
+var incNext=false; /* var: setMode קורא לזה כבר בעליית הדף */
+function setIncNext(v){incNext=v;const n=new Date(),d=new Date(n.getFullYear(),n.getMonth()+1,1);
+  $('incm').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.n==='1')===v)));
+  $('incmn').textContent=monthName(d.getFullYear(),d.getMonth());}
+$('incm').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setIncNext(b.dataset.n==='1')});
 $('undo').onclick=()=>{if(last){setDel(last,true);last=null}$('toast').classList.remove('show')};
 function setUser(u){
   user=u; lset('budget-user',u);
@@ -282,7 +293,31 @@ function logRow(x){
     const btns=x.del?`<button class="lb" data-act="restore" data-id="${id}">שחזור</button>`:`<button class="lb" data-act="edit" data-id="${id}">עריכה</button>${rcb}<button class="lb" data-act="del" data-id="${id}">מחיקה</button>`;
     return `<div class="lg${x.del?' del':''}"><div class="lt"><b>${esc(x.c)}</b><span class="${inc?'pos':''}">${inc?'+':''}${money(x.a)}</span></div>${x.note?`<small>${esc(x.note)}</small>`:''}<small>${when}${x.by?', נרשם על ידי '+esc(x.by):''}</small>${x.editedBy?`<small>נערך על ידי ${esc(x.editedBy)}${x.prev?`, במקור ${money(x.prev.a)} ב${esc(x.prev.c)}`:''}</small>`:''}${x.del?`<small>נמחק על ידי ${esc(x.delBy)||'לא ידוע'}</small>`:''}<div class="acts">${btns}</div></div>`;
   }
-function renderLog(list){
+/* חיפוש בכל התנועות, בכל החודשים: בית עסק או הערה, קטגוריה, שם, מי רשם, או סכום */
+let srTx=[],srQ='',srTimer=0,srSeq=0;
+async function runSearch(){
+  const q=$('logq').value.trim();srQ=q;
+  if(!q){srTx=[];$('logsr').hidden=true;renderLog(tx,true);return}
+  const my=++srSeq,clean=q.replace(/[,()%*\\"'.:]/g,' ').trim(),n=parseFloat(q.replace(/[₪,\s]/g,''));
+  const or=[];
+  if(clean.length>=2) ['note','c','person','by_name'].forEach(k=>or.push(`${k}.ilike.*${clean}*`));
+  if(n>0&&/^[₪\s\d.,]+$/.test(q)) or.push(`a.eq.${n}`);
+  if(!or.length){$('logsr').hidden=false;$('logsr').textContent='כתבו לפחות שתי אותיות או סכום';$('log').innerHTML='';return}
+  $('logsr').hidden=false;$('logsr').textContent='מחפש...';
+  const {data,error}=await sb.from('tx').select('*').eq('del',false).or(or.join(',')).order('t',{ascending:false}).limit(150);
+  if(my!==srSeq) return;
+  if(error){$('logsr').textContent='החיפוש נכשל. בדקו חיבור לאינטרנט';return}
+  srTx=(data||[]).map(fromRow);
+  const sum=srTx.reduce((s,x)=>s+(x.type==='e'?x.a:0),0),si=srTx.reduce((s,x)=>s+(x.type==='i'?x.a:0),0);
+  $('logsr').textContent=srTx.length?`נמצאו ${srTx.length}${srTx.length===150?'+':''} תנועות`+(sum?` · הוצאות ${money(sum)}`:'')+(si?` · הכנסות ${money(si)}`:''):'לא נמצאו תנועות';
+  $('log').hidden=false;$('more').hidden=true;$('loghid').hidden=true;
+  let lastM='';
+  $('log').innerHTML=srTx.map(x=>{const d=new Date(x.t),m=monthName(d.getFullYear(),d.getMonth()),h=m!==lastM?`<h3 class="srm">${esc(m)}</h3>`:'';lastM=m;return h+logRow(x)}).join('');
+}
+$('logq').addEventListener('input',()=>{clearTimeout(srTimer);srTimer=setTimeout(runSearch,300)});
+$('logq').addEventListener('search',runSearch);
+function renderLog(list,force){
+  if(srQ&&!force){runSearch();return} /* אחרי עריכה או מחיקה: תוצאות החיפוש מתעדכנות */
   const rows=[...list].sort((a,b)=>b.t-a.t);
   $('log').innerHTML=rows.length?rows.slice(0,logN).map(logRow).join(''):`<p class="empty">${busy?'טוען...':'אין תנועות בחודש הזה.'}</p>`;
   logVis(rows.length,rows.filter(x=>!x.del).length);
@@ -300,7 +335,7 @@ function logVis(total,live){
 $('logtog').onclick=()=>{logHidden=!logHidden;lset('budget-log-hidden',logHidden);logVis()};
 let editing=null;
 function openEdit(id){
-  const x=tx.find(t=>t.id===id)||pplTx.find(t=>t.id===id); if(!x) return;
+  const x=tx.find(t=>t.id===id)||pplTx.find(t=>t.id===id)||srTx.find(t=>t.id===id); if(!x) return;
   editing=x;
   $('edamt').value=x.a;
   /* הוצאה אפשר להעביר ל"קנייה עבור מישהו", והכנסה ל"החזר ממישהו": הן נכנסות לחובות של אותו אדם */
@@ -309,7 +344,7 @@ function openEdit(id){
   $('edp').value=x.person||'';edPpl();
   const d=new Date(x.t);
   $('edd').value=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-  const n=new Date(); $('edd').max=n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate());
+  const n=new Date(),mx=x.type==='i'?new Date(n.getFullYear(),n.getMonth()+2,0):n; $('edd').max=mx.getFullYear()+'-'+pad(mx.getMonth()+1)+'-'+pad(mx.getDate());
   $('edn').value=x.note||'';
   $('edinfo').textContent=(x.type==='i'?'הכנסה':'הוצאה')+(x.by?' שנרשמה על ידי '+x.by:'')+'. בשמירה יירשם שערכתם אותה, והערכים המקוריים יישמרו ביומן.';
   $('ed').hidden=false; $('edamt').focus();
@@ -1206,18 +1241,20 @@ $('ct').addEventListener('keydown',e=>{const el=e.target.closest('[data-cat]');i
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('cv').hidden&&$('ed').hidden&&$('rv').hidden&&$('zv').hidden&&$('sc').hidden){closeCat();return}if(!$('zv').hidden)zvClose();else if(!$('sc').hidden)$('scx').click();else if(!$('rv').hidden)closeRv();else if(!$('ed').hidden)closeEdit();else if(!$('ap').hidden)closeAp()}});
 
 /* ---------- settings ---------- */
-const VIEWS={settings:'v-set',more:'v-more',receipts:'v-rc',discount:'v-disc',prices:'v-pr',goals:'v-gl',reports:'v-rp',import:'v-im',docs:'v-dc'};
+const VIEWS={settings:'v-set',more:'v-more',receipts:'v-rc',discount:'v-disc',prices:'v-pr',goals:'v-gl',reports:'v-rp',import:'v-im',docs:'v-dc',learn:'v-lrn',merchants:'v-mr'};
 function show(){
   const cur=VIEWS[location.hash.slice(1)]||'v-home';
   $('v-login').hidden=authed||mfaNeed; $('v-mfa').hidden=!mfaNeed;
-  ['v-home','v-set','v-more','v-rc','v-disc','v-pr','v-gl','v-rp','v-im','v-dc'].forEach(id=>{$(id).hidden=!authed||id!==cur});
+  ['v-home','v-set','v-more','v-rc','v-disc','v-pr','v-gl','v-rp','v-im','v-dc','v-lrn','v-mr'].forEach(id=>{$(id).hidden=!authed||id!==cur});
   window.scrollTo(0,0);
   if(cur==='v-rc'&&authed){loadReceipts();loadItems()}
   if(cur==='v-pr'&&authed) renderPrices();
   if(cur==='v-gl'&&authed) loadGoals();
   if(cur==='v-rp'&&authed) loadReports();
   if(cur==='v-dc'&&authed) loadDocs();
-  if(cur==='v-set'&&authed){loadBackups();loadKeys();renderLearn()}
+  if(cur==='v-set'&&authed){loadBackups();loadKeys();setInfoCounts()}
+  if(cur==='v-lrn'&&authed) renderLearn();
+  if(cur==='v-mr'&&authed){$('mrq').value='';renderMr()}
   if(cur!=='v-rc'&&tw&&!rcBusy){tw.terminate();tw=null} /* משחרר זיכרון של מנוע הקריאה */
 }
 $('gear').onclick=()=>{location.hash='settings'};
@@ -1289,9 +1326,9 @@ $('rlist').addEventListener('click',async e=>{
   }
 });
 $('mrlist').addEventListener('click',async e=>{
-  const b=e.target.closest('.lb'); if(!b) return;
+  const b=e.target.closest('.lb[data-m]'); if(!b||!confirmTwice(b,'למחוק?')) return;
   const {error}=await sb.from('merchant_rules').delete().eq('merchant',b.dataset.m);
-  if(error) flash('לא ניתן למחוק'); else {delete rules[b.dataset.m];flash('הכלל נמחק');await load()}
+  if(error) flash('לא ניתן למחוק'); else {delete rules[b.dataset.m];catModelAt=0;flash('בית העסק נמחק מהרשימה');renderMr();await load()}
 });
 /* בונה מחדש את כל המקומות שמציגים את רשימת הקטגוריות */
 function buildCats(){
@@ -1354,9 +1391,28 @@ function renderSettings(){
   $('nclist').innerHTML=cl.length?cl.map(([t,c])=>`<div class="li"><div><b>${esc(c)}</b><br><small>${t==='i'?'הכנסה':'הוצאה'}</small></div><button class="lb" data-t="${t}" data-c="${esc(c)}">מחיקה</button></div>`).join(''):'<p class="hint" style="margin:0">עדיין לא נוספו קטגוריות.</p>';
   $('ctset').querySelectorAll('input').forEach(i=>{if(document.activeElement!==i)i.value=catT[i.dataset.c]||''});
   $('rlist').innerHTML=recs.length?recs.map(r=>`<div class="li"><div><b>${esc(r.c)}</b> ${money(r.a)}<br><small>${r.type==='i'?'הכנסה':'הוצאה'}, יום ${r.day}, ${r.auto?'נוספת אוטומטית':'תזכורת'}${r.active?'':', מושהית'}</small></div><div class="acts2"><button class="lb" data-act="tog" data-id="${esc(r.id)}">${r.active?'השהיה':'הפעלה'}</button><button class="lb" data-act="rdel" data-id="${esc(r.id)}">מחיקה</button></div></div>`).join(''):'<p class="empty">עוד אין הוראות קבע.</p>';
-  const ks=Object.keys(rules).sort();
-  $('mrlist').innerHTML=ks.length?ks.map(k=>`<div class="li"><div><b>${esc(k)}</b><br><small>${esc(rules[k])}</small></div><button class="lb" data-m="${esc(k)}">מחיקה</button></div>`).join(''):'<p class="empty">עוד לא נלמדו בתי עסק.</p>';
+  if(!$('v-mr').hidden) renderMr();
 }
+/* בתי עסק שנלמדו: חיפוש, שינוי קטגוריה ומחיקה */
+function renderMr(){
+  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#mrlist')) return;
+  const q=nm($('mrq').value),all=Object.keys(rules).sort((x,y)=>x.localeCompare(y,'he')),ks=q?all.filter(k=>k.includes(q)||nm(rules[k]).includes(q)):all;
+  $('mrcnt').textContent=all.length?(q?`${ks.length} מתוך ${all.length} בתי עסק`:`${all.length} בתי עסק`):'';
+  $('mrlist').innerHTML=ks.length?ks.slice(0,300).map(k=>{const c=rules[k],list=CATS.includes(c)?CATS:[c,...CATS];
+    return `<div class="mrr"><b>${esc(k)}</b><button class="lb" type="button" data-m="${esc(k)}">מחיקה</button><select class="txt" data-mc="${esc(k)}" aria-label="קטגוריה ל${esc(k)}">${list.map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('')}</select></div>`}).join('')
+    :`<p class="empty">${all.length?'לא נמצא בית עסק כזה.':'עוד לא נלמדו בתי עסק.'}</p>`;
+}
+$('mrq').addEventListener('input',renderMr);
+$('mrlist').addEventListener('change',async e=>{
+  const s=e.target.closest('[data-mc]');if(!s) return;
+  const k=s.dataset.mc;await saveRule(k,s.value);s.blur();flash(rules[k]===s.value?`מעכשיו "${k}" יוצע כ${s.value}`:'לא ניתן לשמור');renderMr();
+});
+function setInfoCounts(){
+  const n=Object.keys(rules).length;$('nvmrs').textContent=n?`${n} בתי עסק, ואיזו קטגוריה מוצעת לכל אחד`:'איזו קטגוריה מוצעת לכל בית עסק';
+  loadFixes().then(f=>{const k=(f||[]).length;$('nvlrns').textContent=k?`${k} תיקונים נלמדו, וכמה מדויקת הקריאה`:'כמה מדויקת הקריאה, ומה נלמד מהתיקונים שלכם'}).catch(()=>{});
+}
+$('nvlrn').onclick=()=>{location.hash='learn'};$('nvmr').onclick=()=>{location.hash='merchants'};
+$('lrnback').onclick=()=>{location.hash='settings'};$('merback').onclick=()=>{location.hash='settings'};
 
 const BGS=[['','ברירת מחדל'],['#ffffff','לבן'],['#dbeafe','תכלת'],['#d1fae5','מנטה'],['#fef3c7','חול'],['#fce7f3','ורוד'],['#e9e1fb','סגול בהיר'],['#0e1626','כחול כהה'],['#111111','שחור']];
 function applyBg(h){

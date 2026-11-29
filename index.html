@@ -311,6 +311,10 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 .it .lnk{background:none;border:0;color:var(--accent);font:inherit;font-size:.85rem;text-decoration:underline;min-height:44px;padding:0 6px;cursor:pointer}
 .imp{grid-column:2/4;display:grid;grid-template-columns:1fr 1fr;gap:6px}.imp input{min-width:0;width:100%}
 .imr select[data-k=rc]{grid-column:2/4}
+.mrr{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.mrr b{overflow-wrap:anywhere}.mrr select{grid-column:1/2;min-width:0;width:100%}.mrr .lb{min-height:44px}
+.seg.sm{margin-top:-4px}.seg.sm button{font-size:.85rem;min-height:44px}
+.srm{font-size:.85rem;color:var(--muted);margin:12px 0 2px;font-weight:600}
 </style>
 </head>
 <body>
@@ -344,6 +348,7 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
     <small>מי מתעד?</small>
     <div class="seg" id="usr" style="margin-top:4px"></div>
     <div class="seg"><button id="te" aria-pressed="true">הוצאה</button><button id="ti" aria-pressed="false">הכנסה</button></div>
+    <div class="seg sm" id="incm" hidden role="group" aria-label="לאיזה חודש"><button type="button" data-n="0" aria-pressed="true">לחודש הזה</button><button type="button" data-n="1" aria-pressed="false">לחודש הבא (<span id="incmn"></span>)</button></div>
     <div class="amt"><span>₪</span><input id="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="הקלד סכום" aria-label="סכום"></div>
     <input class="txt" id="note" type="text" maxlength="120" autocomplete="off" placeholder="הערה (לא חובה)" aria-label="הערה" style="width:100%;margin-top:8px">
     <div id="cats" class="open-box"><p>באיזו קטגוריה בוצעה ההוצאה?</p><div class="grid" id="grid"></div></div>
@@ -401,6 +406,8 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
   </section>
   <section class="card" data-k="log">
     <div class="lh"><h2 id="logt">יומן תנועות החודש</h2><button class="pill sm" id="logtog" type="button" aria-controls="log" aria-expanded="true">הסתרה</button></div>
+    <input class="txt" id="logq" type="search" autocomplete="off" enterkeyhint="search" placeholder="חיפוש בכל החודשים: בית עסק, קטגוריה, שם או סכום" aria-label="חיפוש תנועות" style="width:100%;margin-bottom:6px">
+    <p class="hint" id="logsr" aria-live="polite" hidden style="margin:2px 0 6px"></p>
     <div id="log"></div>
     <p class="empty" id="loghid" hidden></p>
     <button class="btn" id="more" style="width:100%;margin-top:8px" hidden>הצג עוד</button>
@@ -423,8 +430,10 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
     <details class="scg"><summary>איך בונים את הקיצורים</summary><div id="scguide"></div></details>
   </section>
   <section class="card">
-    <h2>למידה מתיקונים בקבלות</h2>
-    <div id="lrn"></div>
+    <h2>מידע ולמידה</h2>
+    <p class="hint" style="margin-top:0">מה האפליקציה למדה מהשימוש שלכם, ואיפה אפשר לתקן אם משהו נלמד לא נכון.</p>
+    <button class="nav" id="nvlrn" type="button"><span><b>למידה מתיקונים בקבלות</b><small id="nvlrns">כמה מדויקת הקריאה, ומה נלמד מהתיקונים שלכם</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="nav" id="nvmr" type="button"><span><b>בתי עסק שנלמדו</b><small id="nvmrs">איזו קטגוריה מוצעת לכל בית עסק</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   </section>
   <section class="card">
     <h2>גיבוי</h2>
@@ -480,11 +489,6 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
     <div class="amt" style="margin-top:8px"><span>₪</span><input id="ra" type="text" inputmode="decimal" autocomplete="off" placeholder="סכום חודשי" aria-label="סכום חודשי"></div>
     <label class="chk"><input type="checkbox" id="rauto" checked> להוסיף אוטומטית ביום הזה (אחרת תופיע תזכורת)</label>
     <button class="btn main" id="radd">הוספת הוראת קבע</button>
-  </section>
-  <section class="card">
-    <h2>בתי עסק שנלמדו</h2>
-    <div id="mrlist"></div>
-    <p class="hint">אחרי שמתעדים תשלום Apple Pay, האפליקציה זוכרת את הקטגוריה של בית העסק ומציעה אותה בפעם הבאה.</p>
   </section>
   <section class="card">
     <h2>צבע רקע</h2>
@@ -547,6 +551,21 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
     <input type="file" id="dcfc" accept="image/*" capture="environment" hidden><input type="file" id="dcff" accept="image/*" hidden>
     <div class="dcph"><button class="btn" id="dccam" type="button">צילום</button><button class="btn" id="dcgal" type="button">מהגלריה</button><span id="dcphs" class="hint"></span></div>
     <button class="btn main" id="dcsave" type="button" style="width:100%;margin-top:12px">שמירה בתיק</button>
+  </section>
+</div>
+
+<div id="v-lrn" hidden>
+  <div class="top" style="margin-bottom:16px"><h1>למידה מתיקונים</h1><button class="pill" id="lrnback">חזרה</button></div>
+  <section class="card"><div id="lrn"></div></section>
+</div>
+
+<div id="v-mr" hidden>
+  <div class="top" style="margin-bottom:16px"><h1>בתי עסק שנלמדו</h1><button class="pill" id="merback">חזרה</button></div>
+  <section class="card">
+    <p class="hint" style="margin-top:0">כל פעם שבוחרים קטגוריה לבית עסק (בתיעוד, בקבלה, בייבוא פירוט או בתיקון ביומן), האפליקציה זוכרת ומציעה אותה בפעם הבאה. בנוסף היא לומדת מכל ההוצאות שכבר רשמתם, כך שגם סניף אחר של אותה רשת יזוהה. כאן אפשר לשנות קטגוריה שנלמדה או למחוק.</p>
+    <input class="txt" id="mrq" type="search" autocomplete="off" placeholder="חיפוש בית עסק" aria-label="חיפוש בית עסק" style="width:100%">
+    <p class="hint" id="mrcnt" style="margin-bottom:0"></p>
+    <div id="mrlist"></div>
   </section>
 </div>
 
@@ -705,6 +724,6 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 
 <div id="toast"><div><span id="msg"></span><button id="undo">ביטול</button></div></div>
 
-<script src="app.js?v=caa05b670c"></script>
+<script src="app.js?v=368dd9e7d6"></script>
 </body>
 </html>
