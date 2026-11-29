@@ -145,7 +145,7 @@ async function setDel(id,on){
 async function saveRule(merchant,cat){
   const k=nm(merchant); if(!k||!sb) return;
   const {error}=await sb.from('merchant_rules').upsert({merchant:k,category:cat,updated_by:user,updated_t:Date.now()});
-  if(!error) rules[k]=cat;
+  if(!error){rules[k]=cat;if(catModel)catModelAdd(catModel,merchant,cat,3)}
 }
 
 /* ---------- render ---------- */
@@ -303,8 +303,10 @@ function openEdit(id){
   const x=tx.find(t=>t.id===id)||pplTx.find(t=>t.id===id); if(!x) return;
   editing=x;
   $('edamt').value=x.a;
-  const list=isPpl(x)?[x.c]:x.type==='i'?ICATS:CATS;
-  $('edc').innerHTML=(list.includes(x.c)?list:[x.c,...list]).map(c=>`<option${c===x.c?' selected':''}>${esc(c)}</option>`).join('');
+  /* הוצאה אפשר להעביר ל"קנייה עבור מישהו", והכנסה ל"החזר ממישהו": הן נכנסות לחובות של אותו אדם */
+  const list=x.type==='i'?[...ICATS,P_IN]:[...CATS,P_OUT];
+  $('edc').innerHTML=(list.includes(x.c)?list:[x.c,...list]).map(c=>`<option value="${esc(c)}"${c===x.c?' selected':''}>${esc(c===P_OUT?'קנייה עבור מישהו (יחזיר לנו)':c===P_IN?'החזר ממישהו':c)}</option>`).join('');
+  $('edp').value=x.person||'';edPpl();
   const d=new Date(x.t);
   $('edd').value=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
   const n=new Date(); $('edd').max=n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate());
@@ -312,6 +314,8 @@ function openEdit(id){
   $('edinfo').textContent=(x.type==='i'?'הכנסה':'הוצאה')+(x.by?' שנרשמה על ידי '+x.by:'')+'. בשמירה יירשם שערכתם אותה, והערכים המקוריים יישמרו ביומן.';
   $('ed').hidden=false; $('edamt').focus();
 }
+function edPpl(){const c=$('edc').value;$('edpw').hidden=!(c===P_OUT||c===P_IN);$('edpl').textContent=c===P_IN?'ממי':'עבור מי'}
+$('edc').addEventListener('change',edPpl);
 function closeEdit(){$('ed').hidden=true;editing=null}
 $('edamt').addEventListener('input',()=>clean($('edamt')));
 $('edx').onclick=closeEdit;
@@ -319,15 +323,19 @@ $('edsave').onclick=async()=>{
   const x=editing; if(!x) return;
   if(!user){flash('בחרו קודם מי מתעד');return}
   const a=parseFloat($('edamt').value); if(!(a>0)){flash('הקלידו סכום');return}
-  const c=$('edc').value,note=$('edn').value.trim();
+  const c=$('edc').value,note=$('edn').value.trim(),ppl=c===P_OUT||c===P_IN,person=ppl?$('edp').value.trim().slice(0,40):null;
+  if(ppl&&!person){flash(c===P_IN?'כתבו ממי חזר הכסף':'כתבו עבור מי הקנייה');$('edp').focus();return}
   const [Y,M,D]=$('edd').value.split('-').map(Number); if(!Y){flash('בחרו תאריך');return}
   const od=new Date(x.t),nt=new Date(Y,M-1,D,od.getHours(),od.getMinutes()).getTime();
-  if(a===x.a&&c===x.c&&nt===x.t&&note===(x.note||'')){closeEdit();return}
+  if(a===x.a&&c===x.c&&nt===x.t&&note===(x.note||'')&&(person||null)===(x.person||null)){closeEdit();return}
   const prev=x.prev||{a:x.a,c:x.c,t:x.t,note:x.note||null};
-  const {error}=await sb.from('tx').update({a,c,t:nt,note:note||null,edited_by:user,edited_t:Date.now(),prev}).eq('id',x.id);
+  const {error}=await sb.from('tx').update({a,c,t:nt,note:note||null,person,edited_by:user,edited_t:Date.now(),prev}).eq('id',x.id);
   if(error){flash('לא ניתן לשמור את השינוי. בדקו חיבור לאינטרנט');return}
   if(x.receipt&&(c!==x.c||nt!==x.t)){await sb.from('receipt_items').update({cat:c,t:nt}).eq('tx_id',x.id);itemsDirty=true} /* הפירוט עוקב אחרי הקטגוריה והתאריך של ההוצאה */
-  closeEdit(); flash('התנועה עודכנה'); await load();
+  /* תיקון קטגוריה של הוצאה עם בית עסק מלמד את הזיהוי להבא */
+  const mer=(note||'').split(/\s·\s/)[0].trim();
+  if(c!==x.c&&x.type==='e'&&CATS.includes(c)&&mer.length>=2) saveRule(mer,c);
+  closeEdit(); flash(c!==x.c&&CATS.includes(c)&&mer.length>=2?`התנועה עודכנה. מעכשיו "${mer}" יזוהה כ${c}`:'התנועה עודכנה'); await load();
 };
 async function logClick(e){
   const b=e.target.closest('.lb'); if(!b) return;
@@ -389,7 +397,7 @@ function renderPending(){
 }
 /* הקטגוריות שהכי הרבה משתמשים בהן בשלושת החודשים האחרונים, ואחריהן השאר */
 function topCats(){const since=Date.now()-90*864e5,n={};tx.forEach(x=>{if(!x.del&&x.type==='e'&&x.t>=since)n[x.c]=(n[x.c]||0)+1});return CATS.slice().sort((a,b)=>(n[b]||0)-(n[a]||0))}
-function catGuessFor(mer){const k=nm(mer);if(rules[k])return rules[k];const g=catGuess(mer);return g&&CATS.includes(g.c)?g.c:''}
+function catGuessFor(mer){if(!catModel)loadCatModel();const g=guessCat(mer,'e');return g&&CATS.includes(g.c)?g.c:''}
 $('pdlist').addEventListener('click',async e=>{
   const row=e.target.closest('.pd');if(!row) return;const p=pending.find(x=>x.id===row.dataset.p);if(!p) return;
   const b=e.target.closest('button');if(!b) return;const s=parseSms(p.raw);
@@ -446,6 +454,62 @@ $('scklist').addEventListener('click',async e=>{
   const {error}=await sb.from('shortcut_keys').delete().eq('id',b.dataset.kdel);
   flash(error?'לא ניתן לבטל':'המפתח בוטל. קיצורים שמשתמשים בו יפסיקו לעבוד');$('sckshow').hidden=true;scLastKey='';loadKeys();
 });
+
+/* ---------- זיהוי קטגוריה שלומד מכל מה שכבר נרשם ----------
+   כל הוצאה עם בית עסק מלמדת: "שופרסל דיל רחובות" במזון מלמד שגם "שופרסל דיל נס ציונה" ו"שופרסל אונליין" כנראה מזון.
+   השם מנורמל (בלי מספרים, עיר, בע"מ ותוספות של חברת האשראי), ואז כל מילה בו מצביעה על הקטגוריות שהופיעה בהן.
+   מילה שמופיעה בהרבה קטגוריות שונות שווה מעט. בחירה מפורשת שלכם (כלל של בית עסק) שווה פי 3 */
+const MERCH_CITIES=['תל אביב','תל-אביב','ת"א','ירושלים','חיפה','ראשון לציון','ראשל"צ','נס ציונה','רחובות','פתח תקווה','פ"ת','הרצליה','רמת גן','גבעתיים','חולון','בת ים','אשדוד','אשקלון','באר שבע','ב"ש','נתניה','כפר סבא','רעננה','רמת השרון','הוד השרון','מודיעין','יבנה','גדרה','לוד','רמלה','ראש העין','קרית','קריית','אילת','טבריה','עפולה','נהריה','כרמיאל','אור יהודה','יהוד','גבעת שמואל','בני ברק','רמת ישי','זכרון','חדרה','קיסריה','מזכרת בתיה','גן יבנה','קרית עקרון','באר יעקב','שוהם','אלעד','בית שמש','מעלה אדומים'];
+const MERCH_NOISE=new Set(['בעמ','בע','מ','ltd','inc','co','com','il','www','סניף','אונליין','online','ישראל','israel','קניון','מרכז','מסוף','קופה','תחנה','שלי','the','store','shop','חנות','סופר','בית','העסק','הוראת','קבע','תשלום','מתוך','חיוב','עסקה','רגילה','קרדיט','זיכוי']);
+function merchKey(s){
+  let t=String(s||'').split(/\s·\s/)[0].toLowerCase();
+  t=t.replace(/paypal\s*\*|pp\s*\*|sq\s*\*|paybox\s*\*?|\*/g,' ');
+  MERCH_CITIES.forEach(c=>{t=t.split(c.toLowerCase()).join(' ')});
+  t=t.replace(/[\d"'״׳.,\-_/\\#()|:+&!?%₪]/g,' ');
+  return t.split(/\s+/).map(w=>w.replace(/[ךםןףץ]$/,c=>({'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'})[c])).filter(w=>w.length>=2&&!MERCH_NOISE.has(w)).slice(0,6);
+}
+let catModel=null,catModelAt=0,catModelLoading=null;
+function catModelAdd(m,text,c,w){
+  const ks=merchKey(text);if(!ks.length||!c) return;
+  const fk=ks.join(' ');(m.full[fk]=m.full[fk]||{})[c]=(m.full[fk][c]||0)+w;
+  new Set(ks).forEach(k=>{const d=m.tok[k]||(m.tok[k]={});d[c]=(d[c]||0)+w;m.tot[k]=(m.tot[k]||0)+w;if(!m.ex[k+'|'+c])m.ex[k+'|'+c]=String(text).split(/\s·\s/)[0].slice(0,40)});
+}
+async function loadCatModel(force){
+  if(!sb||!authed) return catModel;
+  if(!force&&catModel&&Date.now()-catModelAt<6e5) return catModel;
+  if(catModelLoading) return catModelLoading;
+  catModelLoading=(async()=>{
+    const {data,error}=await sb.from('tx').select('note,c,type').eq('del',false).not('note','is',null).order('t',{ascending:false}).limit(6000);
+    const m={full:{},tok:{},tot:{},ex:{}};
+    if(!error) (data||[]).forEach(r=>catModelAdd(m,r.note,r.c,1));
+    Object.entries(rules).forEach(([k,c])=>catModelAdd(m,k,c,3));
+    catModel=m;catModelAt=Date.now();catModelLoading=null;return m;
+  })();
+  return catModelLoading;
+}
+/* מחזיר {c, why} או null. type: 'e' להוצאה, 'i' להכנסה */
+function guessCat(text,type){
+  const ok=type==='i'?c=>ICATS.includes(c)||c===P_IN:c=>CATS.includes(c)||c===P_OUT;
+  const k0=nm(text);if(rules[k0]&&ok(rules[k0])) return {c:rules[k0],why:'כמו שבחרתם בעבר לבית העסק הזה'};
+  const m=catModel;
+  if(m){
+    const ks=merchKey(text),fk=ks.join(' ');
+    const fd=m.full[fk];
+    if(fd){const best=Object.entries(fd).filter(([c])=>ok(c)).sort((a,b)=>b[1]-a[1])[0];if(best){const n=Math.round(best[1]);return {c:best[0],why:n>1?`לפי ${n} פעמים שבית העסק הזה נרשם כך`:'לפי הפעם הקודמת שבית העסק הזה נרשם'}}}
+    const sc={},ex={};
+    ks.forEach(k=>{const d=m.tok[k];if(!d) return;const tot=m.tot[k];Object.entries(d).forEach(([c,n])=>{if(!ok(c)) return;const s=(n/tot)*Math.log(1+tot)*(k.length>=4?1.2:1);sc[c]=(sc[c]||0)+s;if(!ex[c]||s>ex[c].s)ex[c]={s,t:m.ex[k+'|'+c]}})});
+    const arr=Object.entries(sc).sort((a,b)=>b[1]-a[1]);
+    if(arr.length){const sum=arr.reduce((s,x)=>s+x[1],0),[c,s]=arr[0];if(s>=0.65&&s/sum>=0.6) return {c,why:ex[c]&&ex[c].t?`דומה ל"${ex[c].t}" שנרשם ב${c}`:'דומה לבתי עסק שכבר רשמתם'}}
+  }
+  if(type!=='i'){const g=catGuess(text);if(g&&CATS.includes(g.c)) return {c:g.c,why:g.src==='learned'?`לפי "${g.hit}" שכבר רשמתם`:`לפי "${g.hit}"`}}
+  return null;
+}
+/* שם של אדם מהרשימה שלכם בתוך תיאור התנועה ("העברה בביט ליוסי") */
+function personIn(text){
+  const t=' '+nm(text)+' ',names=[...new Set(pplTx.map(x=>(x.person||'').trim()).filter(n=>n.length>=2))];
+  return names.sort((a,b)=>b.length-a.length).find(n=>{const q=nm(n);return t.includes(' '+q+' ')||t.includes(' ל'+q+' ')||t.includes(' מ'+q+' ')||t.includes(q)&&q.length>=4})||'';
+}
+const methodOf=s=>/ביט|\bbit\b/i.test(s)?'ביט':/פייבוקס|paybox/i.test(s)?'פייבוקס':/העברה|העב'|זיכוי מ/.test(s)?'העברה בנקאית':null;
 
 /* ---------- ייבוא פירוט אשראי או בנק: מוצא הוצאות שלא נרשמו ---------- */
 /* קריאת הקובץ ב-Worker מבודד (lib/sheet-reader.js), עם הגבלת זמן */
@@ -568,7 +632,8 @@ $('imgo').onclick=async()=>{
 async function imRun(rows){
   const t0=Math.min(...rows.map(r=>r.t))-6*864e5,t1=Math.max(...rows.map(r=>r.t))+6*864e5;
   $('imst').textContent='משווה לתנועות שכבר רשומות...';
-  const {data,error}=await sb.from('tx').select('id,type,a,c,t,grp,note').eq('del',false).gte('t',t0).lt('t',t1).limit(5000);
+  const [q]=await Promise.all([sb.from('tx').select('id,type,a,c,t,grp,note').eq('del',false).gte('t',t0).lt('t',t1).limit(5000),loadCatModel()]);
+  const {data,error}=q;
   if(error){$('imst').textContent='אין גישה לנתונים. בדקו חיבור לאינטרנט.';return}
   let all=data||[];
   /* חשבון שחולק לשני חודשים: החצי השני יכול להיות מחוץ לטווח התאריכים של הקובץ */
@@ -576,8 +641,20 @@ async function imRun(rows){
   if(grps.length){const g=await sb.from('tx').select('id,type,a,c,t,grp,note').eq('del',false).in('grp',grps.slice(0,200));if(!g.error){const ids=new Set(all.map(x=>x.id));(g.data||[]).forEach(x=>{if(!ids.has(x.id))all.push(x)})}}
   const rec=all.map(x=>({...x,a:Number(x.a),t:Number(x.t)}));
   const m=stMatch(rows,rec);
-  im.rows=rows.map((r,i)=>({...r,i,match:m[i]||null,c:r.type==='i'?'':(catGuessFor(r.name)||''),on:!m[i]&&r.type==='e'&&!r.card}));
+  im.rows=rows.map((r,i)=>{
+    const o={...r,i,match:m[i]||null,c:'',why:'',person:'',pa:'',rc:'',user:false,key:merchKey(r.name).join(' ')};
+    imGuess(o);o.on=!o.match&&o.type==='e'&&!o.card;
+    return o;
+  });
   imRender();
+}
+/* הצעה לשורה: קודם אדם מהרשימה שלכם (העברה בביט), ואז מה שנלמד מההיסטוריה */
+function imGuess(r){
+  if(r.user||r.type==='r') return;
+  const p=r.card?'':personIn(r.name);
+  if(p){r.c=r.type==='i'?P_IN:P_OUT;r.person=p;r.why=r.type==='i'?`נראה כמו החזר מ${p}`:`נראה כמו תשלום עבור ${p}`;return}
+  const g=guessCat(r.name,r.type==='i'?'i':'e');
+  r.c=g?g.c:'';r.why=g?g.why:'';
 }
 function imRender(){
   const miss=im.rows.filter(r=>!r.match),ok=im.rows.filter(r=>r.match);
@@ -585,12 +662,17 @@ function imRender(){
   $('imst').textContent=`בקובץ ${im.rows.length} תנועות. ${ok.length} כבר רשומות, ${miss.length} לא נרשמו.`;
   $('imcnt').textContent=miss.length?'':'הכול רשום';
   $('imlist').innerHTML=miss.map(r=>{
-    const cats=r.type==='i'?ICATS:CATS;
-    const why=r.card?'חיוב חודשי של כרטיס אשראי. ההוצאות עצמן מופיעות בפירוט של הכרטיס, ולכן לא מסומן':r.type==='r'?'זיכוי או החזר מבית העסק. לא מסומן':r.type==='i'?'הכנסה':'';
+    const inc=r.type==='i',cats=inc?ICATS:CATS,ppl=r.c===P_OUT||r.c===P_IN;
+    const note=r.card?'חיוב חודשי של כרטיס אשראי. ההוצאות עצמן מופיעות בפירוט של הכרטיס, ולכן לא מסומן':r.type==='r'?'זיכוי או החזר מבית העסק. לא מסומן':'';
+    const why=note||(r.c&&r.why?(r.user?'':'💡 ')+r.why:ppl&&!inc?'רק חלק מהקנייה עבורו? כתבו בשדה השני כמה, והיתרה תיכנס לקטגוריה שתבחרו':inc?'הכנסה':'');
+    const opts=`<option value="">בחרו קטגוריה</option>${cats.map(c=>`<option${c===r.c?' selected':''}>${esc(c)}</option>`).join('')}<option value="${inc?P_IN:P_OUT}"${ppl?' selected':''}>${inc?'החזר ממישהו (חוב שחזר)':'קנייה עבור מישהו (יחזיר לנו)'}</option>`;
+    const pp=ppl?`<div class="imp"><input class="txt" data-k="person" list="pnames" maxlength="40" autocomplete="off" placeholder="${inc?'ממי':'עבור מי'}" aria-label="${inc?'ממי':'עבור מי'}" value="${esc(r.person)}">
+      ${inc?'':`<input class="txt" data-k="pa" inputmode="decimal" autocomplete="off" placeholder="הכול (${money2(r.a)})" aria-label="כמה מזה עבורו" value="${esc(r.pa)}">`}</div>
+      ${!inc&&r.pa&&parseFloat(r.pa)>0&&parseFloat(r.pa)<r.a?`<select class="txt" data-k="rc" aria-label="קטגוריה ליתרה"><option value="">היתרה (${money2(Math.round((r.a-parseFloat(r.pa))*100)/100)}) בקטגוריה...</option>${CATS.map(c=>`<option${c===r.rc?' selected':''}>${esc(c)}</option>`).join('')}</select>`:''}`:'';
     return `<div class="imr${r.need?' need':''}" data-i="${r.i}"><input type="checkbox" aria-label="לסמן ${esc(r.name)}"${r.on?' checked':''}${r.type==='r'?' disabled':''}>
-      <div><b>${esc(r.name)}</b><div class="d">${d(r.t)}</div></div><span class="am">${r.type==='i'||r.type==='r'?'+':''}${money2(r.a)}</span>
-      ${r.type==='r'?'':`<select class="txt" aria-label="קטגוריה ל${esc(r.name)}"><option value="">בחרו קטגוריה</option>${cats.map(c=>`<option${c===r.c?' selected':''}>${esc(c)}</option>`).join('')}</select>`}
-      ${why?`<div class="why">${why}</div>`:''}</div>`;
+      <div><b>${esc(r.name)}</b><div class="d">${d(r.t)}</div></div><span class="am">${inc||r.type==='r'?'+':''}${money2(r.a)}</span>
+      ${r.type==='r'?'':`<select class="txt" data-k="c" aria-label="קטגוריה ל${esc(r.name)}">${opts}</select>`}
+      ${pp}${why?`<div class="why">${esc(why)}</div>`:''}</div>`;
   }).join('')||'<p class="hint">כל התנועות בקובץ כבר רשומות באפליקציה.</p>';
   $('imokn').textContent=ok.length;
   $('imok').innerHTML=ok.map(r=>`<div class="li"><div><b>${esc(r.name)}</b><br><small>${d(r.t)} · נרשם כ${esc(r.match.c)}${r.match.note?' ('+esc(r.match.note)+')':''}</small></div><span>${money2(r.a)}</span></div>`).join('');
@@ -599,22 +681,52 @@ function imRender(){
 function imCount(){const n=im?im.rows.filter(r=>!r.match&&r.on).length:0;$('imadd').textContent=n?`הוספת ${n} המסומנות`:'סמנו תנועות להוספה';$('imadd').disabled=!n}
 $('imlist').addEventListener('change',e=>{
   const row=e.target.closest('.imr');if(!row||!im) return;const r=im.rows[+row.dataset.i];
-  if(e.target.type==='checkbox') r.on=e.target.checked;
-  else if(e.target.tagName==='SELECT'){r.c=e.target.value;if(r.c){r.on=true;r.need=false;row.classList.remove('need');row.querySelector('input').checked=true}}
-  imCount();
+  if(e.target.type==='checkbox'){r.on=e.target.checked;imCount();return}
+  const k=e.target.dataset.k;
+  if(k==='person'||k==='pa'||k==='rc'){r.need=false;row.classList.remove('need')}
+  if(k==='person'){r.person=e.target.value.trim();return}
+  if(k==='pa'){r.pa=e.target.value.trim();imRender();return}
+  if(k==='rc'){r.rc=e.target.value;return}
+  if(k!=='c') return;
+  r.c=e.target.value;r.user=true;r.need=false;r.why='';if(r.c){r.on=true}
+  if(r.c!==P_OUT&&r.c!==P_IN){r.person='';r.pa='';r.rc=''}
+  /* לומדים מיד: שורות אחרות מאותו בית עסק מקבלות את אותה קטגוריה, וההצעות לשאר מתעדכנות */
+  let same=0;
+  if(r.c&&r.c!==P_OUT&&r.c!==P_IN&&r.key){
+    if(catModel) catModelAdd(catModel,r.name,r.c,2);
+    im.rows.forEach(o=>{if(o!==r&&!o.match&&!o.user&&o.type===r.type){if(o.key===r.key){o.c=r.c;o.why=`כמו "${r.name}" שבחרתם עכשיו`;o.on=true;same++}else if(!o.c) imGuess(o)}});
+  }
+  imRender();
+  if(same) flash(same===1?'עוד שורה מאותו בית עסק קיבלה את אותה קטגוריה':`עוד ${same} שורות מאותו בית עסק קיבלו את אותה קטגוריה`);
 });
 $('imadd').onclick=async()=>{
   if(!im) return;if(!user){flash('בחרו קודם מי מתעד');return}
   const sel=im.rows.filter(r=>!r.match&&r.on);
-  const bad=sel.filter(r=>!r.c);
-  if(bad.length){bad.forEach(r=>{r.need=true});imRender();flash(bad.length===1?'בחרו קטגוריה לשורה המסומנת באדום':`בחרו קטגוריה ל-${bad.length} שורות המסומנות באדום`);return}
+  const bad=sel.filter(r=>{
+    if(!r.c) return true;
+    if(r.c===P_OUT||r.c===P_IN){if(!r.person) return true;const pa=parseFloat(r.pa);if(r.c===P_OUT&&r.pa&&(!(pa>0)||pa>r.a)) return true;if(r.c===P_OUT&&pa>0&&pa<r.a&&!r.rc) return true}
+    return false;
+  });
+  if(bad.length){bad.forEach(r=>{r.need=true});imRender();flash(bad.length===1?'השלימו את השורה המסומנת באדום (קטגוריה, או שם וסכום)':`השלימו ${bad.length} שורות המסומנות באדום`);return}
   const parts=[];
-  sel.forEach(r=>{const o={type:r.type,a:r.a,c:r.c,t:r.t,note:r.name};if(r.type==='e'&&SPLIT_CATS.includes(r.c))parts.push(...splitParts(o).parts);else parts.push(o)});
+  sel.forEach(r=>{
+    if(r.c===P_OUT){
+      const pa=r.pa?Math.round(parseFloat(r.pa)*100)/100:r.a;
+      parts.push({type:'e',a:pa,c:P_OUT,t:r.t,note:r.name,person:r.person.slice(0,40)});
+      if(pa<r.a){const o={type:'e',a:Math.round((r.a-pa)*100)/100,c:r.rc,t:r.t,note:r.name};if(SPLIT_CATS.includes(r.rc))parts.push(...splitParts(o).parts);else parts.push(o)}
+      return;
+    }
+    if(r.c===P_IN){parts.push({type:'i',a:r.a,c:P_IN,t:r.t,note:r.name,person:r.person.slice(0,40),method:methodOf(r.name)});return}
+    const o={type:r.type,a:r.a,c:r.c,t:r.t,note:r.name};
+    if(r.type==='e'&&SPLIT_CATS.includes(r.c))parts.push(...splitParts(o).parts);else parts.push(o);
+  });
   $('imadd').disabled=true;
   try{
     if(!(await addTx({parts}))) return;
-    const seen=new Set();for(const r of sel){const k=nm(r.name);if(r.type==='e'&&k&&!seen.has(k)&&rules[k]!==r.c){seen.add(k);await saveRule(r.name,r.c)}}
-    flash(`נוספו ${sel.length} תנועות מהפירוט`,true);
+    /* כלל לכל בית עסק שבחרתם לו קטגוריה, כדי שבפעם הבאה הוא יזוהה לבד */
+    const seen=new Set();for(const r of sel){const k=nm(r.name);if(r.type==='e'&&r.c!==P_OUT&&CATS.includes(r.c)&&k&&!seen.has(k)&&rules[k]!==r.c){seen.add(k);await saveRule(r.name,r.c)}}
+    const np=sel.filter(r=>r.c===P_OUT||r.c===P_IN).length;
+    flash(`נוספו ${sel.length} תנועות מהפירוט`+(np?`, מתוכן ${np} בחובות של אנשים`:''),true);
     await imRun(im.rows.map(({t,name,a,type,card})=>({t,name,a,type,card})));
     location.hash='import';
   }finally{imCount()}
@@ -2777,7 +2889,8 @@ function rcFill(p,failed){
   $('rcd').value=p.date?p.date.y+'-'+pad(p.date.m)+'-'+pad(p.date.d):todayStr();
   if(user) setUser(user); /* מסמן את מי שמתעד כרגע; אפשר להחליף למטה */
   rcMon();
-  $('rcc').innerHTML='<option value="">בחרו קטגוריה</option>'+CATS.map(c=>`<option${p.guess&&p.guess.c===c?' selected':''}>${esc(c)}</option>`).join('');
+  $('rcc').innerHTML='<option value="">בחרו קטגוריה</option>'+CATS.map(c=>`<option${p.guess&&p.guess.c===c?' selected':''}>${esc(c)}</option>`).join('')+`<option value="${P_OUT}">קנייה עבור מישהו (יחזיר לנו)</option>`;
+  $('rcp').value='';$('rcpw').hidden=true;
   const why=[];
   if(failed) why.push('אפשר למלא את הפרטים ידנית, והתמונה תישמר עם ההוצאה.');
   else{
@@ -2803,7 +2916,7 @@ $('rcfc').addEventListener('change',e=>rcStart(e.target.files[0]));
 $('rcff').addEventListener('change',e=>rcStart(e.target.files[0]));
 $('rcx').onclick=rcClear;
 $('rcamt').addEventListener('input',()=>{clean($('rcamt'));rcSync();rcDupSoon()});
-$('rcc').addEventListener('change',rcSync);
+$('rcc').addEventListener('change',()=>{$('rcpw').hidden=$('rcc').value!==P_OUT;rcSync()});
 $('rcm').addEventListener('input',()=>{if(rc)rcItems.refresh()});
 $('rcd').addEventListener('change',()=>{rcMon();rcDupSoon()});
 $('rcusr').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setUser(b.dataset.u)});
@@ -2854,6 +2967,8 @@ $('rcsave').onclick=async()=>{
   if(!(a>0)){flash('הקלידו סכום');return}
   if(!c){flash('בחרו קטגוריה');return}
   if(!d){flash('בחרו תאריך');return}
+  const person=c===P_OUT?$('rcp').value.trim().slice(0,40):null;
+  if(c===P_OUT&&!person){flash('כתבו עבור מי הקנייה');$('rcp').focus();return}
   const [Y,M,D]=d.split('-').map(Number),isToday=d===todayStr();
   const merchant=$('rcm').value.trim();
   rcSaving=true; $('rcsave').disabled=true;
@@ -2861,11 +2976,11 @@ $('rcsave').onclick=async()=>{
   try{
     try{path=await rcUpload()}catch(e){flash('לא ניתן להעלות את התמונה. בדקו חיבור לאינטרנט');return}
     const when=isToday?Date.now():new Date(Y,M-1,D,12).getTime();
-    const ok=await addTx({type:'e',a,c,t:when,note:merchant,receipt:path});
+    const ok=await addTx({type:'e',a,c,t:when,note:merchant,receipt:path,person});
     if(!ok){sb.storage.from('receipts').remove([path]);return}
     const txId=last;
     const g=rc.guess,key=(g&&g.hit)||merchant;
-    if(key&&(!g||g.c!==c)) await saveRule(key,c);
+    if(key&&c!==P_OUT&&(!g||g.c!==c)) await saveRule(key,c); /* קנייה עבור מישהו לא הופכת לכלל של בית העסק */
     const li=rcItems.get();
     const itemsOk=await saveItems(txId,li,{store:storeOf(merchant),cat:c,t:when,by:user});
     if(itemsOk&&li.length&&rc.reading) learnFrom(rc.reading,li,txId,storeOf(merchant));

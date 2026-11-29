@@ -309,6 +309,8 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 .it .aq{width:84px;min-height:44px;padding:6px 8px;border:1px solid var(--bad);border-radius:10px;font:inherit;background:var(--card);color:var(--ink);text-align:center}
 .it tr.iu .lb{min-height:44px;margin-top:4px}
 .it .lnk{background:none;border:0;color:var(--accent);font:inherit;font-size:.85rem;text-decoration:underline;min-height:44px;padding:0 6px;cursor:pointer}
+.imp{grid-column:2/4;display:grid;grid-template-columns:1fr 1fr;gap:6px}.imp input{min-width:0;width:100%}
+.imr select[data-k=rc]{grid-column:2/4}
 </style>
 </head>
 <body>
@@ -595,6 +597,7 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
       <small>בית עסק</small>
       <input id="rcm" class="txt" type="text" placeholder="לא חובה" autocomplete="off">
       <div class="fgrid"><div><small>תאריך</small><input id="rcd" class="txt" type="date"></div><div><small>קטגוריה</small><select id="rcc" class="txt"></select></div></div>
+      <div id="rcpw" hidden><small>עבור מי</small><input id="rcp" class="txt" type="text" list="pnames" maxlength="40" autocomplete="off" placeholder="השם יופיע בחובות שלו"></div>
       <div class="dup" id="rcmon" hidden></div>
       <label class="rcdoc"><input type="checkbox" id="rcdk"> לשמור גם בתיק המסמכים</label>
       <div id="rcdw" hidden class="fgrid"><div><small>סוג</small><select id="rcdt" class="txt"><option value="warranty">אחריות על מוצר</option><option value="donation">תרומה</option><option value="other">אחר</option></select></div><div id="rcduw"><small>אחריות עד</small><input id="rcdu" class="txt" type="date"></div></div>
@@ -690,6 +693,7 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
   <div class="amt"><span>₪</span><input id="edamt" type="text" inputmode="decimal" autocomplete="off" aria-label="סכום"></div>
   <small style="display:block;margin-top:10px">קטגוריה</small>
   <select id="edc" class="txt"></select>
+  <div id="edpw" hidden><small id="edpl">עבור מי</small><input id="edp" class="txt" type="text" list="pnames" maxlength="40" autocomplete="off"></div>
   <small>תאריך</small>
   <input id="edd" class="txt" type="date">
   <small>הערה</small>
@@ -701,6 +705,6 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 
 <div id="toast"><div><span id="msg"></span><button id="undo">ביטול</button></div></div>
 
-<script src="app.js?v=c99a0f67f8"></script>
+<script src="app.js?v=caa05b670c"></script>
 </body>
 </html>
