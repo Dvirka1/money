@@ -245,11 +245,9 @@ function syncEntry(){
 amt.addEventListener('input',()=>{clean(amt);syncEntry()});
 function setMode(m){
   mode=m; $('te').setAttribute('aria-pressed',m==='e'); $('ti').setAttribute('aria-pressed',m==='i');
-  /* הכנסה מוסתרת מאחורי קישור קטן, כדי שהתיעוד הרגיל (הוצאה) יהיה מהיר */
-  $('entt').textContent=m==='i'?'תיעוד הכנסה':'תיעוד הוצאה';$('tomode').textContent=m==='i'?'חזרה לתיעוד הוצאה':'רישום הכנסה'; syncEntry();
+  syncEntry();
 }
 $('te').onclick=()=>setMode('e'); $('ti').onclick=()=>setMode('i');
-$('tomode').onclick=()=>setMode(mode==='i'?'e':'i');
 async function commit(o,text){
   const note=$('note').value.trim(); if(note) o.note=note;
   if(o.type==='e'&&SPLIT_CATS.includes(o.c)){
@@ -1037,7 +1035,9 @@ $('rshist').addEventListener('click',async e=>{
   flash(`שוחזרו ${ids.length} תנועות של ${x.name}`);await load();rsLoad();rsHist();
 });
 $('nvrt').onclick=()=>{location.hash='retro'};$('nvrs').onclick=()=>{location.hash='reset'};
-$('rtback').onclick=()=>{location.hash='settings'};$('rsback').onclick=()=>{location.hash='settings'};
+/* אפשר להגיע לתיעוד לחודש אחר גם מ"עוד דפים", והחזרה מובילה למקום שממנו הגיעו */
+let rtFrom='settings';$('nvrt2').onclick=()=>{rtFrom='more';location.hash='retro'};$('nvrt').addEventListener('click',()=>{rtFrom='settings'});
+$('rtback').onclick=()=>{location.hash=rtFrom};$('rsback').onclick=()=>{location.hash='settings'};
 
 /* ---------- יעדי חיסכון ---------- */
 let goals=[],gmoves=[];

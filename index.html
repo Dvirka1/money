@@ -346,15 +346,14 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
     <div id="pdlist"></div>
   </section>
   <section class="card" data-k="entry">
-    <h2 id="entt">תיעוד הוצאה</h2>
+    <h2>תיעוד תנועה</h2>
     <small>מי מתעד?</small>
     <div class="seg" id="usr" style="margin-top:4px"></div>
-    <div class="seg" hidden><button id="te" aria-pressed="true">הוצאה</button><button id="ti" aria-pressed="false">הכנסה</button></div>
+    <div class="seg"><button id="te" aria-pressed="true">הוצאה</button><button id="ti" aria-pressed="false">הכנסה</button></div>
     <div class="amt"><span>₪</span><input id="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="הקלד סכום" aria-label="סכום"></div>
     <input class="txt" id="note" type="text" maxlength="120" autocomplete="off" placeholder="הערה (לא חובה)" aria-label="הערה" style="width:100%;margin-top:8px">
     <div id="cats" class="open-box"><p>באיזו קטגוריה בוצעה ההוצאה?</p><div class="grid" id="grid"></div></div>
     <div id="incats" class="open-box"><p>מאיפה ההכנסה?</p><div class="grid" id="igrid"></div></div>
-    <button class="lnk modelnk" id="tomode" type="button">רישום הכנסה</button>
   </section>
 
   <section class="card" data-k="month">
@@ -514,6 +513,7 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
   <div class="top" style="margin-bottom:16px"><h1>עוד דפים</h1><button class="pill" id="mrback">חזרה</button></div>
   <button class="nav" id="nvrc"><span><b>קבלות</b><small>צילום קבלה וזיהוי אוטומטי של הסכום והקטגוריה</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button class="nav" id="nvpr"><span><b>השוואת מחירים</b><small>באיזו רשת עדיף לקנות כל מוצר, לפי הקבלות שצולמו</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button class="nav" id="nvrt2"><span><b>תיעוד לחודש אחר</b><small>חשבונית שהגיעה באיחור, או הכנסה לחודש הבא</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button class="nav" id="nvim"><span><b>ייבוא פירוט אשראי או בנק</b><small>מוצאים הוצאות ששכחתם לרשום, ומוסיפים אותן בלחיצה</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button class="nav" id="nvdc"><span><b>תיק מסמכים</b><small>קבלות על תרומות לזיכוי ממס, ותעודות אחריות עם תזכורת</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button class="nav" id="nvgl"><span><b>יעדי חיסכון</b><small>מטרות כמו חופשה או קרן חירום, עם הפקדות ופס התקדמות</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -760,6 +760,6 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 
 <div id="toast"><div><span id="msg"></span><button id="undo">ביטול</button></div></div>
 
-<script src="app.js?v=55588bfb0f"></script>
+<script src="app.js?v=49d9db7f9c"></script>
 </body>
 </html>
