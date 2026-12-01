@@ -315,6 +315,8 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 .mrr b{overflow-wrap:anywhere}.mrr select{grid-column:1/2;min-width:0;width:100%}.mrr .lb{min-height:44px}
 .seg.sm{margin-top:-4px}.seg.sm button{font-size:.85rem;min-height:44px}
 .srm{font-size:.85rem;color:var(--muted);margin:12px 0 2px;font-weight:600}
+.modelnk{display:block;margin:6px auto 0;background:none;border:0;color:var(--accent);font:inherit;font-size:.9rem;text-decoration:underline;min-height:44px;padding:0 10px;cursor:pointer}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}.btn.danger:disabled{opacity:.45}
 </style>
 </head>
 <body>
@@ -344,17 +346,15 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
     <div id="pdlist"></div>
   </section>
   <section class="card" data-k="entry">
-    <h2>תיעוד תנועה</h2>
+    <h2 id="entt">תיעוד הוצאה</h2>
     <small>מי מתעד?</small>
     <div class="seg" id="usr" style="margin-top:4px"></div>
-    <div class="seg"><button id="te" aria-pressed="true">הוצאה</button><button id="ti" aria-pressed="false">הכנסה</button></div>
-    <div class="seg sm" id="entm" role="group" aria-label="לאיזה חודש"><button type="button" data-w="cur" aria-pressed="true">החודש</button><button type="button" data-w="prev" aria-pressed="false">חודש קודם</button><button type="button" data-w="next" aria-pressed="false" hidden>חודש הבא</button><button type="button" data-w="date" aria-pressed="false">תאריך אחר</button></div>
-    <input class="txt" id="entd" type="date" hidden aria-label="תאריך" style="width:100%;margin-bottom:6px">
-    <p class="hint" id="entmh" hidden style="margin:0 0 6px"></p>
+    <div class="seg" hidden><button id="te" aria-pressed="true">הוצאה</button><button id="ti" aria-pressed="false">הכנסה</button></div>
     <div class="amt"><span>₪</span><input id="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="הקלד סכום" aria-label="סכום"></div>
     <input class="txt" id="note" type="text" maxlength="120" autocomplete="off" placeholder="הערה (לא חובה)" aria-label="הערה" style="width:100%;margin-top:8px">
     <div id="cats" class="open-box"><p>באיזו קטגוריה בוצעה ההוצאה?</p><div class="grid" id="grid"></div></div>
     <div id="incats" class="open-box"><p>מאיפה ההכנסה?</p><div class="grid" id="igrid"></div></div>
+    <button class="lnk modelnk" id="tomode" type="button">רישום הכנסה</button>
   </section>
 
   <section class="card" data-k="month">
@@ -430,6 +430,11 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
     <div id="sckshow" hidden class="sck"><p><b>המפתח שלך</b> (מוצג פעם אחת בלבד):</p><code id="sckval" dir="ltr"></code><button class="pill" id="sckcopy" type="button">העתקה</button></div>
     <div id="scklist"></div>
     <details class="scg"><summary>איך בונים את הקיצורים</summary><div id="scguide"></div></details>
+  </section>
+  <section class="card">
+    <h2>חודשים אחרים</h2>
+    <button class="nav" id="nvrt" type="button"><span><b>תיעוד לחודש אחר</b><small>חשבונית שהגיעה באיחור, או הכנסה לחודש הבא</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="nav" id="nvrs" type="button"><span><b>איפוס חודש</b><small>מחיקה של כל התנועות בחודש אחד, עם אפשרות לשחזר</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   </section>
   <section class="card">
     <h2>מידע ולמידה</h2>
@@ -553,6 +558,35 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
     <input type="file" id="dcfc" accept="image/*" capture="environment" hidden><input type="file" id="dcff" accept="image/*" hidden>
     <div class="dcph"><button class="btn" id="dccam" type="button">צילום</button><button class="btn" id="dcgal" type="button">מהגלריה</button><span id="dcphs" class="hint"></span></div>
     <button class="btn main" id="dcsave" type="button" style="width:100%;margin-top:12px">שמירה בתיק</button>
+  </section>
+</div>
+
+<div id="v-rt" hidden>
+  <div class="top" style="margin-bottom:16px"><h1>תיעוד לחודש אחר</h1><button class="pill" id="rtback">חזרה</button></div>
+  <section class="card">
+    <p class="hint" style="margin-top:0">לחשבונית שהגיעה באיחור (למשל גז או חשמל של החודש הקודם), או להכנסה שכבר ידועה לחודש הבא. חשבון מים, חשמל, ארנונה או גז מתחלק חצי-חצי בין החודש שבוחרים לחודש שלפניו.</p>
+    <div class="seg"><button type="button" id="rtte" aria-pressed="true">הוצאה</button><button type="button" id="rtti" aria-pressed="false">הכנסה</button></div>
+    <label class="lbl" for="rtd">תאריך</label><input class="txt" id="rtd" type="date" style="width:100%">
+    <div class="dcq" id="rtq"><button class="lb" type="button" data-q="prev">סוף החודש הקודם</button><button class="lb" type="button" data-q="next" hidden>1 בחודש הבא</button></div>
+    <p class="hint" id="rtm" style="margin:6px 0 0"></p>
+    <label class="lbl" for="rta">סכום</label><div class="amt" style="margin:0"><span>₪</span><input id="rta" type="text" inputmode="decimal" autocomplete="off" placeholder="הקלד סכום"></div>
+    <label class="lbl" for="rtc">קטגוריה</label><select class="txt" id="rtc" style="width:100%"></select>
+    <label class="lbl" for="rtn">הערה (לא חובה)</label><input class="txt" id="rtn" type="text" maxlength="120" autocomplete="off" style="width:100%">
+    <button class="btn main" id="rtsave" type="button" style="width:100%;margin-top:12px">שמירה</button>
+  </section>
+</div>
+
+<div id="v-rs" hidden>
+  <div class="top" style="margin-bottom:16px"><h1>איפוס חודש</h1><button class="pill" id="rsback">חזרה</button></div>
+  <section class="card">
+    <p class="hint" style="margin-top:0">מוחק את כל התנועות של חודש אחד, למשל כדי לייבא אותו מחדש מפירוט האשראי. התנועות לא נמחקות לגמרי: הן מסומנות כמחוקות, ואפשר לשחזר את כל האיפוס בלחיצה.</p>
+    <label class="lbl" for="rsm">איזה חודש</label><select class="txt" id="rsm" style="width:100%"></select>
+    <label class="chk"><input type="checkbox" id="rse" checked> הוצאות (כולל קניות עבור אחרים)</label>
+    <label class="chk"><input type="checkbox" id="rsi"> הכנסות</label>
+    <p id="rssum" aria-live="polite"></p>
+    <label class="lbl" for="rsok" id="rsokl">לאישור, כתבו את שם החודש</label><input class="txt" id="rsok" type="text" autocomplete="off" style="width:100%">
+    <button class="btn danger" id="rsgo" type="button" style="width:100%;margin-top:12px" disabled>איפוס החודש</button>
+    <div id="rshist" style="margin-top:12px"></div>
   </section>
 </div>
 
@@ -726,6 +760,6 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 
 <div id="toast"><div><span id="msg"></span><button id="undo">ביטול</button></div></div>
 
-<script src="app.js?v=220a963ecb"></script>
+<script src="app.js?v=55588bfb0f"></script>
 </body>
 </html>
