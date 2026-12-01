@@ -348,7 +348,9 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
     <small>מי מתעד?</small>
     <div class="seg" id="usr" style="margin-top:4px"></div>
     <div class="seg"><button id="te" aria-pressed="true">הוצאה</button><button id="ti" aria-pressed="false">הכנסה</button></div>
-    <div class="seg sm" id="incm" hidden role="group" aria-label="לאיזה חודש"><button type="button" data-n="0" aria-pressed="true">לחודש הזה</button><button type="button" data-n="1" aria-pressed="false">לחודש הבא (<span id="incmn"></span>)</button></div>
+    <div class="seg sm" id="entm" role="group" aria-label="לאיזה חודש"><button type="button" data-w="cur" aria-pressed="true">החודש</button><button type="button" data-w="prev" aria-pressed="false">חודש קודם</button><button type="button" data-w="next" aria-pressed="false" hidden>חודש הבא</button><button type="button" data-w="date" aria-pressed="false">תאריך אחר</button></div>
+    <input class="txt" id="entd" type="date" hidden aria-label="תאריך" style="width:100%;margin-bottom:6px">
+    <p class="hint" id="entmh" hidden style="margin:0 0 6px"></p>
     <div class="amt"><span>₪</span><input id="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="הקלד סכום" aria-label="סכום"></div>
     <input class="txt" id="note" type="text" maxlength="120" autocomplete="off" placeholder="הערה (לא חובה)" aria-label="הערה" style="width:100%;margin-top:8px">
     <div id="cats" class="open-box"><p>באיזו קטגוריה בוצעה ההוצאה?</p><div class="grid" id="grid"></div></div>
@@ -724,6 +726,6 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 
 <div id="toast"><div><span id="msg"></span><button id="undo">ביטול</button></div></div>
 
-<script src="app.js?v=368dd9e7d6"></script>
+<script src="app.js?v=220a963ecb"></script>
 </body>
 </html>
