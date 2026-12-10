@@ -1291,7 +1291,7 @@ $('clgo').onclick=async()=>{
 };
 
 /* ---------- מה חדש: חלון שמופיע פעם אחת לכל משתמש (נשמר בחשבון, אז לא חוזר גם במכשיר אחר) ---------- */
-const WN_ID='2026-12-funds-subs-close';
+const WN_ID='2026-12-funds-subs-close-more';
 var wnUser=null;
 function wnCheck(){
   const m=wnUser&&wnUser.user_metadata||{};
