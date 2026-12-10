@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#1c2a3f">
+<meta name="theme-color" content="#0f766e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="תקציב">
@@ -318,61 +318,6 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 .modelnk{display:block;margin:6px auto 0;background:none;border:0;color:var(--accent);font:inherit;font-size:.9rem;text-decoration:underline;min-height:44px;padding:0 10px;cursor:pointer}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}.btn.danger:disabled{opacity:.45}
 </style>
-<style>
-/* ניסיון עיצוב: רקע כחול צפחה, זכוכית, כפתורים בירוק מרווה עם כיתוב שחור */
-:root:root:root{--bg:#1c2a3f;--card:rgba(255,255,255,.10);--ink:#f3f6fa;--muted:#b8c3d4;--line:rgba(255,255,255,.16);--accent:#9fd0aa;--accent-ink:#000;--chip:rgba(255,255,255,.08);--bad:#ffaaa2;color-scheme:dark;
-  --sg1:#edf6ef;--sg2:#d3e7d8;--sgA:#b5d8bd;--sgB:#8fc19b}
-html{background:#1c2a3f}
-body{background:linear-gradient(165deg,#1c2a3f 0%,#2c3d57 100%) fixed;min-height:100vh}
-.card,.nav,.rpi{background:var(--card);border:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 4px 18px rgba(0,0,0,.18)}
-.sheet .box{background:#24354f}
-
-/* כל הכפתורים: מרווה מבריק, כיתוב שחור */
-.pill,.menub,.seg button,.grid button,.btn,.lb,.mn,.pm button,.pc button,.pd .pc button,#undo,.sbt,.modelnk,.backcur,.it .lnk{
-  color:#000!important;background:linear-gradient(180deg,var(--sg1),var(--sg2))!important;border:1px solid rgba(0,0,0,.10)!important;
-  box-shadow:0 1px 3px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.9);text-decoration:none!important;transition:transform .12s,background .15s}
-.pill:active,.menub:active,.seg button:active,.grid button:active,.btn:active,.lb:active,.mn:active,.pm button:active,.pc button:active{transform:scale(.97)}
-.menub svg,.mn svg{stroke:#000}
-/* כפתור שנבחר או ראשי: מרווה עמוק */
-.seg button[aria-pressed="true"],.pm button[aria-pressed="true"],.pc button[aria-pressed="true"],.pd .pc button.sug,.btn.main,.grid button:active,.sbt.go,#undo{
-  background:linear-gradient(180deg,var(--sgA),var(--sgB))!important;border-color:rgba(30,80,45,.35)!important}
-.btn.danger{background:linear-gradient(180deg,#ffd6d1,#f4aca4)!important;color:#000!important}
-.seg{background:rgba(255,255,255,.07);border:1px solid var(--line)}
-.backcur,.modelnk,.it .lnk{display:block;width:auto;margin-inline:auto;border-radius:12px;padding:8px 14px}
-
-/* שדות קלט: בהירים, כיתוב שחור */
-.amt,.txt,.it input,select,.it .aq,textarea{background:rgba(255,255,255,.92)!important;color:#000!important;border-color:rgba(255,255,255,.35)!important}
-.amt input,.amt span{color:#000!important}
-.amt input::placeholder,.txt::placeholder{color:#555!important}
-.amt:focus-within,.txt:focus{border-color:var(--sgB)!important}
-
-.two div,.dup,.cmpbox,.sck{background:rgba(255,255,255,.07)}
-.lyl li{background:transparent}
-#greet{color:var(--accent)}
-.bar i{background:var(--sgB)}
-
-/* פריסה: מסך ראשי בסגנון ההדמיה */
-.hero{padding:0 2px 10px}
-.hero .top .tb{align-items:center}
-#time{font-size:1.15rem;font-weight:500;margin:0;letter-spacing:0;color:var(--muted)}
-#greet{font-size:1.2rem;margin-top:6px}
-.qs{display:flex;flex-direction:column}
-.qsn{margin:4px 0 12px}
-.qsn .mt{color:var(--ink)}
-.qsr{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:0;padding:16px 18px}
-.qsr small{display:block;color:var(--muted)}
-.qsr b{display:block;font-size:2rem;font-weight:800;line-height:1.15;direction:ltr;text-align:right}
-.qsr div+div b{font-size:1.4rem;text-align:left}
-.qsr div+div{text-align:left}
-.qcam{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px}
-main{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
-.bnav{position:fixed;z-index:15;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(448px,calc(100% - 24px));display:flex;justify-content:space-around;gap:4px;padding:6px;border-radius:22px;background:rgba(40,56,82,.72);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);box-shadow:0 8px 24px rgba(0,0,0,.35)}
-.bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;padding:6px 4px;border:0;border-radius:16px;background:none;color:#fff;font:500 .78rem 'Heebo',sans-serif;cursor:pointer}
-.bnav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.bnav button[aria-current="true"]{background:linear-gradient(180deg,var(--sg1),var(--sg2));color:#000;box-shadow:0 1px 3px rgba(0,0,0,.3),inset 0 1px 0 #fff}
-.bnav button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-#toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
-</style>
 </head>
 <body>
 <main>
@@ -385,13 +330,9 @@ main{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 
 <div id="v-home" class="homeflow">
   <section class="hero" data-k="hero">
-    <div class="top"><button class="menub" id="morebtn" type="button" aria-label="עוד דפים" title="עוד דפים"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><div id="date"></div><div class="tb"><button class="pill" id="gear" hidden>הגדרות</button><div id="time"></div></div></div>
+    <div class="top"><button class="menub" id="morebtn" type="button" aria-label="עוד דפים" title="עוד דפים"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><div id="date"></div><div class="tb"><button class="pill" id="gear">הגדרות</button></div></div>
+    <div id="time"></div>
     <div id="greet"></div>
-  </section>
-
-  <section class="qs" data-k="sum">
-    <div class="mnav qsn"><button class="mn" id="qprev" type="button" aria-label="חודש קודם"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><div class="mt" id="qmon"></div><button class="mn" id="qnext" type="button" aria-label="חודש הבא"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>
-    <div class="card qsr"><div><small id="qll">נשאר החודש</small><b id="qleft">₪0</b></div><div><small>הוצאות</small><b id="qexp">₪0</b></div></div>
   </section>
 
   <section class="card" id="remcard" data-k="rem" hidden>
@@ -413,7 +354,6 @@ main{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
     <input class="txt" id="note" type="text" maxlength="120" autocomplete="off" placeholder="הערה (לא חובה)" aria-label="הערה" style="width:100%;margin-top:8px">
     <div id="cats" class="open-box"><p>באיזו קטגוריה בוצעה ההוצאה?</p><div class="grid" id="grid"></div></div>
     <div id="incats" class="open-box"><p>מאיפה ההכנסה?</p><div class="grid" id="igrid"></div></div>
-  <button class="btn qcam" id="qcam" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7h3l2-2h4l2 2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>צילום קבלה</button>
   </section>
 
   <section class="card" data-k="month">
@@ -820,12 +760,6 @@ main{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 
 <div id="toast"><div><span id="msg"></span><button id="undo">ביטול</button></div></div>
 
-<nav class="bnav" id="bnav" aria-label="ניווט" hidden>
-  <button type="button" data-go="entry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>תיעוד</button>
-  <button type="button" data-go="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>יומן</button>
-  <button type="button" data-go="pie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>תמונה</button>
-  <button type="button" data-go="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>הגדרות</button>
-</nav>
-<script src="app.js?v=37de09e101"></script>
+<script src="app.js?v=49d9db7f9c"></script>
 </body>
 </html>
