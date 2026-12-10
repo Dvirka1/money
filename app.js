@@ -169,6 +169,11 @@ function render(){
   $('tl').textContent=cur?'סך הוצאות החודש':'סך הוצאות'; $('il').textContent=cur?'הכנסות החודש':'הכנסות';
   $('total').textContent=money(exp); $('inc').textContent=money(inc);
   $('bal').textContent=money(inc-exp); $('bal').classList.toggle('neg',inc-exp<0);
+  {const left=target>0?target-exp:inc-exp;
+   $('qmon').textContent=monthName(viewY,viewM);$('qnext').disabled=nx;
+   $('qll').textContent=target>0?(cur?'נשאר החודש':'נשאר מהתקציב'):'יתרה';
+   $('qleft').textContent=(left<0?'−':'')+money(Math.abs(left));$('qleft').classList.toggle('neg',left<0);
+   $('qexp').textContent=money(exp)}
   $('logt').textContent=cur?'יומן תנועות החודש':'יומן תנועות '+monthName(viewY,viewM);
 
   const bar=$('bar');
@@ -1337,6 +1342,7 @@ function show(){
   $('v-login').hidden=authed||mfaNeed; $('v-mfa').hidden=!mfaNeed;
   ['v-home','v-set','v-more','v-rc','v-disc','v-pr','v-gl','v-rp','v-im','v-dc','v-lrn','v-mr','v-rt','v-rs'].forEach(id=>{$(id).hidden=!authed||id!==cur});
   window.scrollTo(0,0);
+  $('bnav').hidden=!authed;if(cur!=='v-home')bgo='entry';bnavMark();
   if(cur==='v-rc'&&authed){loadReceipts();loadItems()}
   if(cur==='v-pr'&&authed) renderPrices();
   if(cur==='v-gl'&&authed) loadGoals();
@@ -1350,6 +1356,20 @@ function show(){
   if(cur!=='v-rc'&&tw&&!rcBusy){tw.terminate();tw=null} /* משחרר זיכרון של מנוע הקריאה */
 }
 $('gear').onclick=()=>{location.hash='settings'};
+$('qprev').onclick=()=>$('mprev').click();
+$('qnext').onclick=()=>$('mnext').click();
+$('qcam').onclick=()=>{location.hash='receipts'};
+/* סרגל ניווט תחתון: קפיצה לקוביות במסך הבית או להגדרות */
+let bgo='entry';
+function bnavMark(){const v=VIEWS[location.hash.slice(1)]||'v-home';$('bnav').querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',String(v==='v-set'?b.dataset.go==='settings':v==='v-home'&&b.dataset.go===bgo)))}
+$('bnav').onclick=e=>{
+  const b=e.target.closest('button');if(!b) return;
+  const g=b.dataset.go;
+  if(g==='settings'){location.hash='settings';return}
+  bgo=g;
+  const go=()=>{const s=$('v-home').querySelector(`:scope>section[data-k="${g}"]`);if(g==='entry'||!s||s.classList.contains('lyoff'))window.scrollTo({top:0,behavior:'smooth'});else s.scrollIntoView({behavior:'smooth',block:'start'});bnavMark()};
+  if(VIEWS[location.hash.slice(1)]){location.hash='home';setTimeout(go,60)}else go();
+};
 $('back').onclick=()=>{location.hash='home'};
 $('morebtn').onclick=()=>{location.hash='more'};
 $('mrback').onclick=()=>{location.hash='home'};
@@ -3349,9 +3369,14 @@ $('mf').addEventListener('submit',async e=>{
 });
 $('mout').onclick=()=>$('logout').click();
 /* ---------- פריסות מסך הבית: לכל משתמש פריסות משלו (סדר הקוביות ומה מוצג), נשמרות בחשבון שלו ---------- */
-const LAYOUT=[['hero','שעה וברכה'],['pending','תשלומים שממתינים'],['rem','תזכורות החודש'],['entry','תיעוד תנועה'],['month','סיכום החודש'],['savings','חיסכון ומה שנצבר'],['people','הוצאות עבור אנשים'],['targets','יעדים לפי קטגוריה'],['pie','חלוקה לפי קטגוריות'],['log','יומן תנועות']];
+const LAYOUT=[['hero','שעה וברכה'],['sum','חודש ומה שנשאר'],['pending','תשלומים שממתינים'],['rem','תזכורות החודש'],['entry','תיעוד תנועה'],['month','סיכום החודש'],['savings','חיסכון ומה שנצבר'],['people','הוצאות עבור אנשים'],['targets','יעדים לפי קטגוריה'],['pie','חלוקה לפי קטגוריות'],['log','יומן תנועות']];
 const LDEF=LAYOUT.map(x=>x[0]),LNAME=Object.fromEntries(LAYOUT),LBASE='רגיל';
-function normOrder(v){const o=(Array.isArray(v)?v:[]).filter((k,i,a)=>LDEF.includes(k)&&a.indexOf(k)===i);return o.concat(LDEF.filter(k=>!o.includes(k)))}
+function normOrder(v){
+  const o=(Array.isArray(v)?v:[]).filter((k,i,a)=>LDEF.includes(k)&&a.indexOf(k)===i);
+  /* קובייה חדשה נכנסת למקום שלה בסדר הרגיל (אחרי הקובייה שלפניה), לא לסוף */
+  LDEF.forEach((k,i)=>{if(o.includes(k))return;const p=i?o.indexOf(LDEF[i-1]):-1;o.splice(p+1,0,k)});
+  return o;
+}
 const newLy=(n,o,hd)=>({n:String(n).slice(0,30),o:normOrder(o),h:(Array.isArray(hd)?hd:[]).filter(k=>LDEF.includes(k))});
 let lys={active:LBASE,list:[newLy(LBASE)]};
 const curLy=()=>lys.list.find(x=>x.n===lys.active)||lys.list[0];
