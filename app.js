@@ -1290,6 +1290,23 @@ $('clgo').onclick=async()=>{
   await loadReports();location.hash='reports';rpOpen(k);
 };
 
+/* ---------- מה חדש: חלון שמופיע פעם אחת לכל משתמש (נשמר בחשבון, אז לא חוזר גם במכשיר אחר) ---------- */
+const WN_ID='2026-12-funds-subs-close';
+var wnUser=null;
+function wnCheck(){
+  const m=wnUser&&wnUser.user_metadata||{};
+  if(m.news_seen===WN_ID||lget('budget-news','')===WN_ID) return;
+  $('wn').hidden=false;setTimeout(()=>$('wnok').focus(),50);
+}
+async function wnDone(go){
+  $('wn').hidden=true;lset('budget-news',WN_ID);
+  if(go) location.hash=go;
+  if(sb&&authed){const {error}=await sb.auth.updateUser({data:{news_seen:WN_ID}});if(!error&&wnUser)wnUser.user_metadata={...wnUser.user_metadata,news_seen:WN_ID}}
+}
+$('wnok').onclick=()=>wnDone();
+$('wn').addEventListener('click',e=>{const b=e.target.closest('[data-wn]');if(b){if(b.dataset.wn==='close')clFrom='more';wnDone(b.dataset.wn)}else if(e.target===$('wn'))wnDone()});
+$('wn').addEventListener('keydown',e=>{if(e.key==='Escape')wnDone()});
+
 /* ---------- דוחות חודשיים ---------- */
 let reports=[];
 const mKey=(y,m)=>y+'-'+pad(m+1),mLabel=k=>{const [y,m]=k.split('-').map(Number);return monthName(y,m-1)};
@@ -3709,12 +3726,13 @@ if(sb){
     /* שם מי שמחובר: נשמר בחשבון שלו בשרת */
     meName=sess&&sess.user&&sess.user.user_metadata?String(sess.user.user_metadata.name||''):'';tick();
     if(sess&&sess.user) setLayoutFromUser(sess.user);
+    if(sess&&sess.user) wnUser=sess.user;
     if(meName&&!user) setUser(meName);
     setTimeout(async()=>{
       const need=sess?await mfaCheck():false;
       authed=!!sess&&!need; mfaNeed=need; show();
       if(need) setTimeout(()=>$('mcode').focus(),50);
-      if(authed){live();load();apayCheck();renderMfa()} else {tx=[];pplTx=[];render()}
+      if(authed){live();load();apayCheck();renderMfa();wnCheck()} else {tx=[];pplTx=[];render()}
     },0);
   });
 }else $('lerr').textContent='חסרים פרטי החיבור ל-Supabase בראש קובץ הקוד';
