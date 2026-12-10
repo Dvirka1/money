@@ -317,6 +317,14 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 .srm{font-size:.85rem;color:var(--muted);margin:12px 0 2px;font-weight:600}
 .modelnk{display:block;margin:6px auto 0;background:none;border:0;color:var(--accent);font:inherit;font-size:.9rem;text-decoration:underline;min-height:44px;padding:0 10px;cursor:pointer}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}.btn.danger:disabled{opacity:.45}
+.sbr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
+.sbr:first-child{border-top:0;padding-top:0}
+.sbr b{overflow-wrap:anywhere}.sbr .v{font-weight:700;white-space:nowrap;text-align:left}
+.sbr small{grid-column:1/-1;color:var(--muted)}.sbr .up{color:var(--bad);font-weight:600}.sbr .lb{grid-column:1/-1;justify-self:start}
+.clr{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.clr:first-child{border-top:0;padding-top:0}.clr small{display:block;color:var(--muted)}
+.clr .amt.sm{grid-column:1/2}
+.clok{color:var(--accent);font-weight:600}
 </style>
 </head>
 <body>
@@ -344,6 +352,10 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
     <div class="lh"><h2 style="margin:0">תשלומים שממתינים לקטגוריה</h2></div>
     <p class="hint" style="margin:4px 0 0">נקלטו מהודעות של חברת האשראי. בחרו קטגוריה, או התעלמו.</p>
     <div id="pdlist"></div>
+  </section>
+  <section class="card" id="clcard" data-k="close" hidden>
+    <div class="lh"><h2 style="margin:0" id="clct">סגירת החודש</h2><button class="btn" id="clopen" type="button">לבדיקה</button></div>
+    <p class="hint" id="clcn" style="margin:6px 0 0"></p>
   </section>
   <section class="card" data-k="entry">
     <h2>תיעוד תנועה</h2>
@@ -517,6 +529,9 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
   <button class="nav" id="nvim"><span><b>ייבוא פירוט אשראי או בנק</b><small>מוצאים הוצאות ששכחתם לרשום, ומוסיפים אותן בלחיצה</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button class="nav" id="nvdc"><span><b>תיק מסמכים</b><small>קבלות על תרומות לזיכוי ממס, ותעודות אחריות עם תזכורת</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button class="nav" id="nvgl"><span><b>יעדי חיסכון</b><small>מטרות כמו חופשה או קרן חירום, עם הפקדות ופס התקדמות</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button class="nav" id="nvcl"><span><b>סגירת חודש</b><small>בדיקה מה חסר בחודש לפני שסוגרים אותו ושומרים דוח</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button class="nav" id="nvsb"><span><b>מנויים וחיובים חוזרים</b><small>מה יורד כל חודש, כמה זה עולה בשנה, והתראה כשמחיר עולה</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button class="nav" id="nvfn"><span><b>קופות להוצאות שנתיות</b><small>ביטוח, טסט, חגים: הפרשה קבועה כל חודש כדי שלא יפתיעו</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button class="nav" id="nvrp"><span><b>דוחות חודשיים</b><small>סיכום אוטומטי של כל חודש: חיסכון, חריגות והשוואה לחודש הקודם</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button class="nav" id="nvds"><span><b>מחשבון הנחה</b><small>הנחה של 18%, 20%, 25% או 30% על מחיר</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
 </div>
@@ -619,6 +634,42 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
     <label class="lbl" for="gld">עד מתי (לא חובה)</label><input class="txt" id="gld" type="date" style="width:100%">
     <button class="btn main" id="gladd" type="button" style="width:100%;margin-top:12px">הוספת היעד</button>
   </section>
+</div>
+
+<div id="v-sb" hidden>
+  <div class="top" style="margin-bottom:16px"><h1>מנויים וחיובים חוזרים</h1><button class="pill" id="sbback">חזרה</button></div>
+  <section class="card">
+    <div class="two" style="margin-top:0"><div><small>בחודש</small><b id="sbm">₪0</b></div><div><small>בשנה</small><b id="sby">₪0</b></div></div>
+    <p class="hint" style="margin:10px 0 0">זוהו מתוך ההוצאות של השנה האחרונה: אותו בית עסק, בסכום דומה, פעם בחודש או פעם בחודשיים. הכי מדויק אחרי ייבוא פירוט אשראי.</p>
+  </section>
+  <section class="card"><div id="sblist"><p class="hint">טוען…</p></div></section>
+  <section class="card" id="sbhidc" hidden><h2>סומנו כלא מנוי</h2><div id="sbhid"></div></section>
+</div>
+
+<div id="v-fn" hidden>
+  <div class="top" style="margin-bottom:16px"><h1>קופות להוצאות שנתיות</h1><button class="pill" id="fnback">חזרה</button></div>
+  <section class="card">
+    <small>הפרשה חודשית לכל הקופות</small><b id="fntot" class="big">₪0</b><small class="hint" id="fntotn"></small>
+  </section>
+  <div id="fnlist"></div>
+  <section class="card">
+    <h2>קופה חדשה</h2>
+    <label class="lbl" for="fnn">על מה</label><input class="txt" id="fnn" type="text" maxlength="40" autocomplete="off" placeholder="לדוגמה ביטוח רכב" style="width:100%">
+    <label class="lbl" for="fna">כמה זה עולה</label><div class="amt" style="margin:0"><span>₪</span><input id="fna" type="text" inputmode="decimal" autocomplete="off" placeholder="לדוגמה 4200"></div>
+    <label class="lbl" for="fnd">מתי התשלום הבא</label><input class="txt" id="fnd" type="date" style="width:100%">
+    <label class="lbl" for="fne">כל כמה זמן</label><select class="txt" id="fne" style="width:100%"><option value="12">פעם בשנה</option><option value="6">פעם בחצי שנה</option><option value="3">פעם ברבעון</option><option value="24">פעם בשנתיים</option></select>
+    <button class="btn main" id="fnadd" type="button" style="width:100%;margin-top:12px">הוספת הקופה</button>
+  </section>
+</div>
+
+<div id="v-cl" hidden>
+  <div class="top" style="margin-bottom:16px"><h1>סגירת חודש</h1><button class="pill" id="clback">חזרה</button></div>
+  <section class="card">
+    <label class="lbl" for="clm" style="margin-top:0">איזה חודש</label><select class="txt" id="clm" style="width:100%;margin:0"></select>
+    <p class="hint" id="clst" style="margin:10px 0 0"></p>
+  </section>
+  <section class="card"><h2 id="clh">מה כדאי לבדוק</h2><div id="cllist"><p class="hint">בודק…</p></div></section>
+  <button class="btn main" id="clgo" type="button" style="width:100%">סגירת החודש ושמירת דוח</button>
 </div>
 
 <div id="v-rp" hidden>
@@ -760,6 +811,6 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 
 <div id="toast"><div><span id="msg"></span><button id="undo">ביטול</button></div></div>
 
-<script src="app.js?v=49d9db7f9c"></script>
+<script src="app.js?v=dc030d085f"></script>
 </body>
 </html>

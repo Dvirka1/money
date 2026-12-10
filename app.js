@@ -69,18 +69,20 @@ async function load(){
   loading=true;
   try{
     const s=new Date(viewY,viewM,1).getTime(),e=new Date(viewY,viewM+1,1).getTime();
-    const [a,b,c,d,f,g,hist]=await Promise.all([
+    const [a,b,c,d,f,g,hist,fq]=await Promise.all([
       sb.from('tx').select('*').gte('t',s).lt('t',e),
-      sb.from('settings').select('target,cat_targets,custom_cats,cats,members').eq('id','main').maybeSingle(),
+      sb.from('settings').select('target,cat_targets,custom_cats,cats,members,sub_hide').eq('id','main').maybeSingle(),
       sb.from('recurring').select('*'),
       sb.from('merchant_rules').select('*'),
       sb.from('tx').select('rec_id').eq('rec_month',curKey()),
       sb.from('tx').select('*').in('c',[P_OUT,P_IN]).eq('del',false).order('t',{ascending:false}).limit(1000),
-      sb.from('tx').select('type,a,t,c').eq('del',false).order('t',{ascending:true}).limit(20000)
+      sb.from('tx').select('type,a,t,c').eq('del',false).order('t',{ascending:true}).limit(20000),
+      sb.from('funds').select('*').eq('del',false).order('due')
     ]);
     if(a.error){flash('אין גישה לנתונים. בדקו חיבור והרשאות');return}
     tx=a.data.map(fromRow);
-    if(b.data){target=Number(b.data.target)||0;catT=b.data.cat_targets||{};setBase(b.data.cats,b.data.members);setCustom(b.data.custom_cats,true)}
+    if(fq&&fq.data) funds=fq.data;
+    if(b.data){subHide=Array.isArray(b.data.sub_hide)?b.data.sub_hide:[];target=Number(b.data.target)||0;catT=b.data.cat_targets||{};setBase(b.data.cats,b.data.members);setCustom(b.data.custom_cats,true)}
     recs=(c.data||[]).map(r=>({id:r.id,type:r.type,c:r.c,a:Number(r.a),day:r.day,auto:!!r.auto,active:!!r.active}));
     rules={}; (d.data||[]).forEach(r=>{rules[r.merchant]=r.category});
     recDone=new Set((f.data||[]).map(r=>r.rec_id));
@@ -92,6 +94,7 @@ async function load(){
     render(); renderSettings();
     if(!$('v-rc').hidden) loadReceipts();
     await catchUp();
+    if(!subScanned){subScanned=true;subScan()}
   }finally{loading=false;if(again){again=false;load()}}
 }
 const loadSoon=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(load,250)}})();
@@ -212,14 +215,19 @@ function render(){
 function renderRem(){
   const d=new Date();
   const due=recs.filter(r=>r.active&&!r.auto&&r.day<=d.getDate()&&!recDone.has(r.id));
-  const ws=docSoon||[];
-  $('remcard').hidden=!(isCur()&&(due.length||ws.length));
+  const ws=docSoon||[],fs=isCur()?fundsSoon():[],sa=isCur()?subAlerts.filter(s=>lget('budget-subseen',{})[s.key]!==s.last):[];
+  $('remcard').hidden=!(isCur()&&(due.length||ws.length||fs.length||sa.length));
+  clNudge();
   if(document.activeElement&&$('rem').contains(document.activeElement)) return;
-  $('rem').innerHTML=ws.map(w=>`<div class="rem"><div class="rt"><b>אחריות: ${esc(w.title)}</b><small>נגמרת ב-${dTxt(w.until)}, עוד ${daysTo(w.until)} ימים</small></div><button class="btn" data-act="doc">לתיק</button></div>`).join('')+due.map(r=>`<div class="rem" data-id="${esc(r.id)}"><div class="rt"><b>${esc(r.c)}</b><small>${r.type==='i'?'הכנסה':'הוצאה'} קבועה, יום ${r.day} בחודש</small></div><div class="amt sm"><span>₪</span><input type="text" inputmode="decimal" value="${r.a}" aria-label="סכום ${esc(r.c)}"></div><button class="btn" data-act="add">הוספה</button></div>`).join('');
+  $('rem').innerHTML=sa.map(s=>`<div class="rem" data-sk="${esc(s.key)}"><div class="rt"><b>המחיר של ${esc(s.name)} עלה</b><small>מ-${money(s.prev)} ל-${money(s.last)} בחודש (${money(Math.round((s.last-s.prev)*12))} בשנה)</small></div><button class="btn" data-act="subs">למנויים</button><button class="lb" data-act="subok">ראיתי</button></div>`).join('')+fs.map(f=>`<div class="rem"><div class="rt"><b>קופה: ${esc(f.name)}</b><small>התשלום (${money(Number(f.amount))}) מגיע ב-${dTxt(f.next)}, עוד ${daysTo(f.next)} ימים</small></div><button class="btn" data-act="funds">לקופות</button></div>`).join('')+ws.map(w=>`<div class="rem"><div class="rt"><b>אחריות: ${esc(w.title)}</b><small>נגמרת ב-${dTxt(w.until)}, עוד ${daysTo(w.until)} ימים</small></div><button class="btn" data-act="doc">לתיק</button></div>`).join('')+due.map(r=>`<div class="rem" data-id="${esc(r.id)}"><div class="rt"><b>${esc(r.c)}</b><small>${r.type==='i'?'הכנסה':'הוצאה'} קבועה, יום ${r.day} בחודש</small></div><div class="amt sm"><span>₪</span><input type="text" inputmode="decimal" value="${r.a}" aria-label="סכום ${esc(r.c)}"></div><button class="btn" data-act="add">הוספה</button></div>`).join('');
 }
 $('rem').addEventListener('input',e=>{if(e.target.matches('input'))clean(e.target)});
 $('rem').addEventListener('click',async e=>{
   if(e.target.closest('[data-act="doc"]')){dcKind='warranty';location.hash='docs';return}
+  if(e.target.closest('[data-act="subs"]')){location.hash='subs';return}
+  if(e.target.closest('[data-act="funds"]')){location.hash='funds';return}
+  const so=e.target.closest('[data-act="subok"]');
+  if(so){const k=so.closest('.rem').dataset.sk,s=subAlerts.find(x=>x.key===k),m=lget('budget-subseen',{});if(s){m[k]=s.last;lset('budget-subseen',m)}renderRem();return}
   const b=e.target.closest('[data-act="add"]'); if(!b) return;
   const row=b.closest('.rem'),r=recs.find(x=>x.id===row.dataset.id);
   const a=parseFloat(row.querySelector('input').value);
@@ -1091,6 +1099,197 @@ $('gllist').addEventListener('click',async e=>{
   flash(dep?`הופקדו ${money(v)} ל"${g.name}"`:`נמשכו ${money(v)} מ"${g.name}"`);loadGoals();
 });
 
+/* ---------- מנויים וחיובים חוזרים: מזוהים מההוצאות של השנה האחרונה ---------- */
+var subHide=[],subAlerts=[],subScanned=false,subList=[];
+/* שם בית העסק בלי מספרים וסימנים, כדי ש"NETFLIX 1234" ו-"NETFLIX 5678" ייחשבו אותו בית עסק */
+const subKey=n=>String(n||'').toLowerCase().replace(/[^a-zא-ת]+/g,' ').trim().split(' ').slice(0,3).join(' ').slice(0,30);
+async function subFetch(){
+  const from=new Date();from.setMonth(from.getMonth()-13);
+  const {data,error}=await sb.from('tx').select('a,c,t,note').eq('type','e').eq('del',false).gte('t',from.getTime()).order('t',{ascending:true}).limit(8000);
+  return error?null:data;
+}
+function subDetect(rows){
+  const g={};
+  rows.forEach(r=>{if(!r.note||isPpl(r))return;const k=subKey(r.note);if(k.length<2)return;const s0=(g[k]=g[k]||{key:k,c:r.c,list:[]});s0.name=String(r.note).replace(/[\d*#]{3,}/g,' ').replace(/\s+/g,' ').trim()||r.note;s0.c=r.c;s0.list.push({a:Number(r.a),t:Number(r.t)})});
+  const now=Date.now(),out=[];
+  Object.values(g).forEach(s=>{
+    const L=s.list;if(L.length<3) return;
+    const months=new Set(L.map(x=>{const d=new Date(x.t);return d.getFullYear()*12+d.getMonth()}));
+    if(months.size<3||L.length>months.size*1.25) return; /* יותר מחיוב אחד בחודש: קניות רגילות, לא מנוי */
+    const gaps=[];for(let i=1;i<L.length;i++)gaps.push((L[i].t-L[i-1].t)/864e5);
+    const gap=gaps.slice().sort((x,y)=>x-y)[Math.floor(gaps.length/2)];
+    const per=gap>=24&&gap<=38?1:gap>=52&&gap<=72?2:0;if(!per) return;
+    const last=L[L.length-1],prev=L[L.length-2];
+    if(now-last.t>(per*31+20)*864e5) return; /* הפסיק לרדת */
+    /* סכומים דומים: חוץ מהחיוב האחרון (שאולי עלה) כולם קרובים זה לזה */
+    const base=L.slice(-6,-1).map(x=>x.a).sort((x,y)=>x-y),med=base[Math.floor(base.length/2)];
+    if(base.some(x=>Math.abs(x-med)>Math.max(2,med*0.15))) return;
+    const ch=last.a-prev.a;
+    out.push({key:s.key,name:s.name,c:s.c,last:last.a,prev:prev.a,up:ch>Math.max(1,prev.a*0.02)?1:ch<-Math.max(1,prev.a*0.02)?-1:0,per,lastT:last.t,n:L.length,yearly:last.a*12/per});
+  });
+  return out.sort((x,y)=>y.yearly-x.yearly);
+}
+async function subScan(){
+  const rows=await subFetch();if(!rows) return;
+  subList=subDetect(rows);
+  subAlerts=subList.filter(s=>s.up===1&&!subHide.includes(s.key)&&Date.now()-s.lastT<40*864e5);
+  renderRem();
+}
+async function loadSubs(){
+  $('sblist').innerHTML='<p class="hint">טוען…</p>';
+  const rows=await subFetch();
+  if(!rows){$('sblist').innerHTML='<p class="hint">לא ניתן לטעון. בדקו חיבור.</p>';return}
+  subList=subDetect(rows);renderSubs();
+}
+function renderSubs(){
+  const on=subList.filter(s=>!subHide.includes(s.key)),off=subList.filter(s=>subHide.includes(s.key));
+  const m=on.reduce((t,s)=>t+s.last/s.per,0);
+  $('sbm').textContent=money(Math.round(m));$('sby').textContent=money(Math.round(m*12));
+  $('sblist').innerHTML=on.map(s=>`<div class="sbr" data-sk="${esc(s.key)}"><b>${esc(s.name)}</b><span class="v">${money(s.last)}${s.per===2?' / חודשיים':''}</span>
+    <small>${esc(s.c)} · ${s.n} חיובים · ${money(Math.round(s.yearly))} בשנה${s.up===1?` · <span class="up">עלה מ-${money(s.prev)}</span>`:s.up===-1?` · ירד מ-${money(s.prev)}`:''}</small>
+    <button class="lb" type="button" data-sh>זה לא מנוי</button></div>`).join('')||'<p class="hint">לא זוהו חיובים חוזרים. אחרי ייבוא פירוט אשראי של כמה חודשים הם יופיעו כאן.</p>';
+  $('sbhidc').hidden=!off.length;
+  $('sbhid').innerHTML=off.map(s=>`<div class="sbr" data-sk="${esc(s.key)}"><b>${esc(s.name)}</b><span class="v">${money(s.last)}</span><button class="lb" type="button" data-su>להחזיר לרשימה</button></div>`).join('');
+}
+async function subToggle(k,hide){
+  const n=hide?[...new Set([...subHide,k])].slice(-200):subHide.filter(x=>x!==k);
+  if(await saveSettings({sub_hide:n},hide?'סומן כלא מנוי':'הוחזר לרשימה')){subHide=n;subAlerts=subAlerts.filter(s=>!n.includes(s.key));renderSubs();renderRem()}
+}
+$('v-sb').addEventListener('click',e=>{const r=e.target.closest('[data-sk]');if(!r)return;if(e.target.closest('[data-sh]'))subToggle(r.dataset.sk,true);else if(e.target.closest('[data-su]'))subToggle(r.dataset.sk,false)});
+
+/* ---------- קופות להוצאות שנתיות: הפרשה חודשית קבועה, נצבר לפי הזמן שעבר ---------- */
+var funds=[];
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+function fundState(f){
+  const [y,m,d]=String(f.due).split('-').map(Number),ev=Number(f.every_months)||12,amt=Number(f.amount);
+  const today=new Date();today.setHours(0,0,0,0);
+  let nx=new Date(y,m-1,d),k=0;
+  while(nx<today&&k<600){k++;nx=new Date(y,m-1+ev*k,d)} /* תאריך שעבר: הפעם הבאה באותו מחזור */
+  const st=new Date(nx.getFullYear(),nx.getMonth()-ev,nx.getDate());
+  const p=Math.max(0,Math.min(1,(today-st)/(nx-st)));
+  return {next:ymd(nx),monthly:amt/ev,saved:amt*p,p,ev,amt};
+}
+const fundsMonthly=()=>funds.reduce((s,f)=>s+fundState(f).monthly,0);
+function fundsSoon(){return funds.map(f=>({...f,...fundState(f)})).filter(f=>daysTo(f.next)<=30)}
+async function loadFunds(){
+  const {data,error}=await sb.from('funds').select('*').eq('del',false).order('due');
+  if(error){$('fnlist').innerHTML='<p class="hint">לא ניתן לטעון את הקופות. בדקו חיבור.</p>';return}
+  funds=data;renderFunds();
+}
+function renderFunds(){
+  const all=funds.map(f=>({...f,...fundState(f)})).sort((x,y)=>x.next<y.next?-1:1);
+  const m=all.reduce((s,f)=>s+f.monthly,0),y=all.reduce((s,f)=>s+f.amt*12/f.ev,0);
+  $('fntot').textContent=money(Math.round(m));
+  $('fntotn').textContent=all.length?`${money(Math.round(y))} בשנה ב-${all.length} ${all.length===1?'קופה':'קופות'}${target>0?`. זה ${Math.round(m/target*100)}% מהתקציב החודשי`:''}`:'';
+  const ew={12:'כל שנה',6:'כל חצי שנה',3:'כל רבעון',24:'כל שנתיים'};
+  $('fnlist').innerHTML=all.map(f=>`<section class="card gl" data-f="${esc(f.id)}"><div class="tt"><b>${esc(f.name)}</b><span>${money(f.amt)}</span></div>
+    <div class="bar"><i style="width:${f.p*100}%"></i></div>
+    <small class="hint">נצבר עד היום כ-${money(Math.round(f.saved))} · הפרשה של ${money(Math.round(f.monthly))} בחודש · התשלום הבא ב-${dTxt(f.next)} (${ew[f.ev]||'כל '+f.ev+' חודשים'})</small>
+    <div class="acts"><button class="pill" type="button" data-fdel>מחיקה</button></div></section>`).join('')||'<p class="hint" style="text-align:center">עדיין אין קופות. הוסיפו את ההוצאה השנתית הראשונה למטה.</p>';
+}
+$('fna').addEventListener('input',()=>clean($('fna')));
+$('fnadd').onclick=async()=>{
+  const name=$('fnn').value.replace(/\s+/g,' ').trim(),a=parseFloat($('fna').value),due=$('fnd').value,ev=Number($('fne').value)||12;
+  if(!name){flash('כתבו על מה הקופה');$('fnn').focus();return}
+  if(!(a>0)){flash('הקלידו כמה זה עולה');$('fna').focus();return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(due)){flash('בחרו מתי התשלום הבא');$('fnd').focus();return}
+  const {error}=await sb.from('funds').insert({name:name.slice(0,40),amount:Math.round(a*100)/100,due,every_months:ev,created_by:user||meName||null});
+  if(error){flash('לא ניתן לשמור. בדקו חיבור');return}
+  $('fnn').value='';$('fna').value='';$('fnd').value='';flash(`הקופה "${name}" נוספה`);await loadFunds();render();
+};
+$('fnlist').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-fdel]');if(!b) return;
+  const id=b.closest('[data-f]').dataset.f,f=funds.find(x=>x.id===id);if(!f) return;
+  if(!confirmTwice(b,'לחצו שוב למחיקה')) return;
+  const {error}=await sb.from('funds').update({del:true}).eq('id',id);
+  if(error){flash('לא ניתן למחוק');return}
+  flash(`הקופה "${f.name}" נמחקה`);await loadFunds();render();
+});
+
+/* ---------- סגירת חודש: מה חסר לפני שסוגרים ---------- */
+var clFrom='more',clPick=null;
+const clDefault=()=>{const n=new Date();return n.getDate()<=10?keyOf(new Date(n.getFullYear(),n.getMonth()-1,1).getFullYear(),new Date(n.getFullYear(),n.getMonth()-1,1).getMonth()):curKey()};
+const clDone=()=>lget('budget-closed',{});
+function clNudge(){
+  const n=new Date(),p=new Date(n.getFullYear(),n.getMonth()-1,1),k=keyOf(p.getFullYear(),p.getMonth());
+  const show=isCur()&&n.getDate()<=10&&!clDone()[k]&&allTx.some(x=>{const d=new Date(x.t);return keyOf(d.getFullYear(),d.getMonth())===k});
+  $('clcard').hidden=!show;
+  if(show){$('clct').textContent=`סגירת ${monthName(p.getFullYear(),p.getMonth())}`;$('clcn').textContent='בדיקה קצרה שלא נשכח חשבון, הכנסה או תשלום שממתין, ואז שמירת הדוח.'}
+}
+function clInit(){
+  const n=new Date(),opts=[];
+  for(let i=0;i<7;i++){const d=new Date(n.getFullYear(),n.getMonth()-i,1);opts.push([keyOf(d.getFullYear(),d.getMonth()),monthName(d.getFullYear(),d.getMonth())])}
+  const k=clPick||clDefault();clPick=null;
+  $('clm').innerHTML=opts.map(([v,t])=>`<option value="${v}"${v===k?' selected':''}>${esc(t)}</option>`).join('');
+  clCheck();
+}
+$('clm').addEventListener('change',clCheck);
+let clSeq=0,clMissing=[];
+async function clCheck(){
+  const my=++clSeq,k=$('clm').value,[y,m]=k.split('-').map(Number);
+  const s=new Date(y,m-1,1).getTime(),e=new Date(y,m,1).getTime(),s3=new Date(y,m-4,1).getTime();
+  $('cllist').innerHTML='<p class="hint">בודק…</p>';
+  const dn=clDone()[k];
+  $('clst').textContent=dn?`החודש נסגר ב-${new Date(dn).toLocaleDateString('he-IL')}. אפשר לבדוק ולסגור שוב כדי לעדכן את הדוח.`:'';
+  $('clgo').textContent=dn?'עדכון הדוח':'סגירת החודש ושמירת דוח';
+  const [a,b,p]=await Promise.all([
+    sb.from('tx').select('type,a,c,t,rec_id,rec_month').eq('del',false).gte('t',s3).lt('t',e).limit(5000),
+    sb.from('tx').select('rec_id').eq('rec_month',k),
+    sb.from('pending_tx').select('id').eq('done',false).limit(50)
+  ]);
+  if(my!==clSeq) return;
+  if(a.error){$('cllist').innerHTML='<p class="hint">לא ניתן לבדוק. בדקו חיבור.</p>';return}
+  const rows=a.data.filter(x=>!isPpl(x)).map(x=>({...x,a:Number(x.a),t:Number(x.t)}));
+  const cur=rows.filter(x=>x.t>=s),prevM=[1,2,3].map(i=>{const a0=new Date(y,m-1-i,1).getTime(),a1=new Date(y,m-i,1).getTime();return rows.filter(x=>x.t>=a0&&x.t<a1)});
+  const items=[];
+  /* 1. הוראות קבע שלא נרשמו בחודש הזה */
+  const done=new Set([...(b.data||[]).map(r=>r.rec_id),...cur.map(x=>x.rec_id).filter(Boolean)]);
+  clMissing=recs.filter(r=>r.active&&!done.has(r.id));
+  clMissing.forEach(r=>items.push(`<div class="clr" data-rid="${esc(r.id)}"><div><b>${esc(r.c)}</b><small>${r.type==='i'?'הכנסה':'הוצאה'} קבועה שלא נרשמה החודש</small></div><button class="btn" data-cla>הוספה</button><div class="amt sm"><span>₪</span><input type="text" inputmode="decimal" value="${r.a}" aria-label="סכום ${esc(r.c)}"></div></div>`));
+  /* 2. הכנסות שבדרך כלל מגיעות ולא נרשמו */
+  const icats=new Set(prevM.flat().filter(x=>x.type==='i').map(x=>x.c));
+  icats.forEach(c=>{
+    const cnt=prevM.map(L=>L.filter(x=>x.type==='i'&&x.c===c).length);if(cnt.some(n=>!n)) return;
+    const typ=Math.min(...cnt),now=cur.filter(x=>x.type==='i'&&x.c===c).length;
+    if(now<typ) items.push(`<div class="clr"><div><b>הכנסה: ${esc(c)}</b><small>בכל אחד מ-3 החודשים הקודמים נרשמו ${typ}, החודש ${now?'רק '+now:'אף אחת'}</small></div><button class="btn" data-clgo="retro">לתיעוד</button></div>`);
+  });
+  /* 3. חשבונות דו-חודשיים שלא הופיעו */
+  SPLIT_CATS.forEach(c=>{
+    const had=prevM.filter(L=>L.some(x=>x.type==='e'&&x.c===c)).length;
+    if(had>=2&&!cur.some(x=>x.type==='e'&&x.c===c)) items.push(`<div class="clr"><div><b>חשבון ${esc(c)}</b><small>הופיע ב-${had} מ-3 החודשים הקודמים, החודש לא נרשם</small></div><button class="btn" data-clgo="retro">לתיעוד</button></div>`);
+  });
+  /* 4. הוצאות נמוכות מהרגיל: אולי חסר ייבוא */
+  const tot=L=>L.filter(x=>x.type==='e').reduce((t,x)=>t+x.a,0),avg=prevM.reduce((t,L)=>t+tot(L),0)/3,ce=tot(cur);
+  const ended=Date.now()>=e||new Date().getDate()>=25;
+  if(ended&&avg>0&&ce<avg*0.6) items.push(`<div class="clr"><div><b>ההוצאות נמוכות מהרגיל</b><small>${money(Math.round(ce))} לעומת ממוצע של ${money(Math.round(avg))}. אולי חסרות הוצאות מהאשראי</small></div><button class="btn" data-clgo="import">ייבוא פירוט</button></div>`);
+  /* 5. תשלומים שממתינים לקטגוריה */
+  const pn=(p.data||[]).length;
+  if(pn) items.push(`<div class="clr"><div><b>${pn} ${pn===1?'תשלום ממתין':'תשלומים ממתינים'} לקטגוריה</b><small>נקלטו מהודעות האשראי ועוד לא שויכו</small></div><button class="btn" data-clgo="home">לטיפול</button></div>`);
+  $('clh').textContent=items.length?`מה כדאי לבדוק (${items.length})`:'מה כדאי לבדוק';
+  $('cllist').innerHTML=items.join('')||'<p class="clok">הכול נראה שלם. אפשר לסגור את החודש.</p>';
+}
+$('cllist').addEventListener('input',e=>{if(e.target.matches('input'))clean(e.target)});
+$('cllist').addEventListener('click',async e=>{
+  const g=e.target.closest('[data-clgo]');
+  if(g){const t=g.dataset.clgo;if(t==='retro')rtFrom='close';location.hash=t;return}
+  const b=e.target.closest('[data-cla]');if(!b) return;
+  const row=b.closest('.clr'),r=clMissing.find(x=>String(x.id)===row.dataset.rid),a=parseFloat(row.querySelector('input').value);
+  if(!r||!(a>0)){flash('הקלידו סכום');return}
+  const k=$('clm').value,[y,m]=k.split('-').map(Number),last=new Date(y,m,0).getDate();
+  b.disabled=true;
+  const ok=await addTx({type:r.type,a,c:r.c,t:new Date(y,m-1,Math.min(r.day,last),12).getTime(),rec_id:r.id,rec_month:k});
+  b.disabled=false;
+  if(ok){flash(`נשמר: ${r.c} ${money(a)} ב${monthName(y,m-1)}`);clCheck()}
+});
+$('clgo').onclick=async()=>{
+  const k=$('clm').value;
+  $('clgo').disabled=true;const {error}=await sb.rpc('build_report',{m:k});$('clgo').disabled=false;
+  if(error){flash('לא ניתן לשמור את הדוח. בדקו חיבור');return}
+  const d=clDone();d[k]=Date.now();lset('budget-closed',d);
+  flash(`${mLabel(k)} נסגר והדוח נשמר`);renderRem();
+  await loadReports();location.hash='reports';rpOpen(k);
+};
+
 /* ---------- דוחות חודשיים ---------- */
 let reports=[];
 const mKey=(y,m)=>y+'-'+pad(m+1),mLabel=k=>{const [y,m]=k.split('-').map(Number);return monthName(y,m-1)};
@@ -1188,7 +1387,7 @@ function renderSav(exp,inc){
   if(target>0){
     const left=target-exp;
     $('svb').textContent=left>=0?money(left):'−'+money(-left);$('svb').classList.toggle('neg',left<0);
-    $('svbp').textContent=left>=0?`מתוך ${money(target)} (נוצלו ${Math.round(exp/target*100)}%)`:`חריגה מתקציב של ${money(target)}`;
+    $('svbp').textContent=(left>=0?`מתוך ${money(target)} (נוצלו ${Math.round(exp/target*100)}%)`:`חריגה מתקציב של ${money(target)}`)+(fundsMonthly()>0?`. כדאי להשאיר ${money(Math.round(fundsMonthly()))} לקופות השנתיות`:'');
     $('svbarw').hidden=false;$('svbar').style.width=Math.min(100,exp/target*100)+'%';$('svbar').classList.toggle('over',exp>target);
   }else{$('svb').textContent='—';$('svb').classList.remove('neg');$('svbp').textContent='אפשר להגדיר תקציב בהגדרות';$('svbarw').hidden=true}
   /* לפי חודשים, מהחודש הראשון שיש בו תנועות ועד החודש הנוכחי */
@@ -1331,11 +1530,11 @@ $('ct').addEventListener('keydown',e=>{const el=e.target.closest('[data-cat]');i
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('cv').hidden&&$('ed').hidden&&$('rv').hidden&&$('zv').hidden&&$('sc').hidden){closeCat();return}if(!$('zv').hidden)zvClose();else if(!$('sc').hidden)$('scx').click();else if(!$('rv').hidden)closeRv();else if(!$('ed').hidden)closeEdit();else if(!$('ap').hidden)closeAp()}});
 
 /* ---------- settings ---------- */
-const VIEWS={settings:'v-set',more:'v-more',receipts:'v-rc',discount:'v-disc',prices:'v-pr',goals:'v-gl',reports:'v-rp',import:'v-im',docs:'v-dc',learn:'v-lrn',merchants:'v-mr',retro:'v-rt',reset:'v-rs'};
+const VIEWS={settings:'v-set',more:'v-more',receipts:'v-rc',discount:'v-disc',prices:'v-pr',goals:'v-gl',reports:'v-rp',import:'v-im',docs:'v-dc',learn:'v-lrn',merchants:'v-mr',retro:'v-rt',reset:'v-rs',subs:'v-sb',funds:'v-fn',close:'v-cl'};
 function show(){
   const cur=VIEWS[location.hash.slice(1)]||'v-home';
   $('v-login').hidden=authed||mfaNeed; $('v-mfa').hidden=!mfaNeed;
-  ['v-home','v-set','v-more','v-rc','v-disc','v-pr','v-gl','v-rp','v-im','v-dc','v-lrn','v-mr','v-rt','v-rs'].forEach(id=>{$(id).hidden=!authed||id!==cur});
+  ['v-home','v-set','v-more','v-rc','v-disc','v-pr','v-gl','v-rp','v-im','v-dc','v-lrn','v-mr','v-rt','v-rs','v-sb','v-fn','v-cl'].forEach(id=>{$(id).hidden=!authed||id!==cur});
   window.scrollTo(0,0);
   if(cur==='v-rc'&&authed){loadReceipts();loadItems()}
   if(cur==='v-pr'&&authed) renderPrices();
@@ -1347,6 +1546,9 @@ function show(){
   if(cur==='v-rt'&&authed) rtSet(rtMode);
   if(cur==='v-rs'&&authed) rsInit();
   if(cur==='v-mr'&&authed){$('mrq').value='';renderMr()}
+  if(cur==='v-sb'&&authed) loadSubs();
+  if(cur==='v-fn'&&authed) loadFunds();
+  if(cur==='v-cl'&&authed) clInit();
   if(cur!=='v-rc'&&tw&&!rcBusy){tw.terminate();tw=null} /* משחרר זיכרון של מנוע הקריאה */
 }
 $('gear').onclick=()=>{location.hash='settings'};
@@ -1362,6 +1564,13 @@ $('nvdc').onclick=()=>{location.hash='docs'};
 $('imback').onclick=()=>{location.hash='more'};
 $('dcback').onclick=()=>{location.hash='more'};
 $('nvrp').onclick=()=>{location.hash='reports'};
+$('nvcl').onclick=()=>{clFrom='more';location.hash='close'};
+$('nvsb').onclick=()=>{location.hash='subs'};
+$('nvfn').onclick=()=>{location.hash='funds'};
+$('sbback').onclick=()=>{location.hash='more'};
+$('fnback').onclick=()=>{location.hash='more'};
+$('clback').onclick=()=>{location.hash=clFrom};
+$('clopen').onclick=()=>{clFrom='home';clPick=clDefault();location.hash='close'};
 $('glback').onclick=()=>{location.hash='more'};
 $('rpback').onclick=()=>{if(!$('rpview').hidden){rpClose();return}location.hash='more'};
 $('prback').onclick=()=>{location.hash='more'};
@@ -3349,9 +3558,14 @@ $('mf').addEventListener('submit',async e=>{
 });
 $('mout').onclick=()=>$('logout').click();
 /* ---------- פריסות מסך הבית: לכל משתמש פריסות משלו (סדר הקוביות ומה מוצג), נשמרות בחשבון שלו ---------- */
-const LAYOUT=[['hero','שעה וברכה'],['pending','תשלומים שממתינים'],['rem','תזכורות החודש'],['entry','תיעוד תנועה'],['month','סיכום החודש'],['savings','חיסכון ומה שנצבר'],['people','הוצאות עבור אנשים'],['targets','יעדים לפי קטגוריה'],['pie','חלוקה לפי קטגוריות'],['log','יומן תנועות']];
+const LAYOUT=[['hero','שעה וברכה'],['pending','תשלומים שממתינים'],['close','סגירת חודש'],['rem','תזכורות החודש'],['entry','תיעוד תנועה'],['month','סיכום החודש'],['savings','חיסכון ומה שנצבר'],['people','הוצאות עבור אנשים'],['targets','יעדים לפי קטגוריה'],['pie','חלוקה לפי קטגוריות'],['log','יומן תנועות']];
 const LDEF=LAYOUT.map(x=>x[0]),LNAME=Object.fromEntries(LAYOUT),LBASE='רגיל';
-function normOrder(v){const o=(Array.isArray(v)?v:[]).filter((k,i,a)=>LDEF.includes(k)&&a.indexOf(k)===i);return o.concat(LDEF.filter(k=>!o.includes(k)))}
+function normOrder(v){
+  const o=(Array.isArray(v)?v:[]).filter((k,i,a)=>LDEF.includes(k)&&a.indexOf(k)===i);
+  /* קובייה חדשה נכנסת למקום שלה בסדר הרגיל (אחרי הקובייה שלפניה), לא לסוף */
+  LDEF.forEach((k,i)=>{if(o.includes(k))return;const p=i?o.indexOf(LDEF[i-1]):-1;o.splice(p+1,0,k)});
+  return o;
+}
 const newLy=(n,o,hd)=>({n:String(n).slice(0,30),o:normOrder(o),h:(Array.isArray(hd)?hd:[]).filter(k=>LDEF.includes(k))});
 let lys={active:LBASE,list:[newLy(LBASE)]};
 const curLy=()=>lys.list.find(x=>x.n===lys.active)||lys.list[0];
