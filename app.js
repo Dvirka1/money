@@ -178,18 +178,29 @@ function render(){
   if(target>0){
     const p=exp/target;
     bar.style.width=Math.min(100,p*100)+'%'; bar.classList.toggle('over',exp>target);
+    {const days=new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-now.getDate()+1,left=target-exp;
+     $('mring').hidden=false;$('barw').hidden=true;$('tinfo').hidden=true;
+     $('ringa').style.strokeDashoffset=String(314.16*(1-Math.min(1,p)));$('ringa').classList.toggle('over',exp>target);
+     $('ringp').textContent=Math.round(p*100)+'%';$('ringl').setAttribute('aria-label',`נוצלו ${Math.round(p*100)}% מהתקציב`);
+     $('ringl2').textContent=(left<0?'−':'')+money(Math.abs(left));$('ringl2').classList.toggle('neg',left<0);
+     $('ringd').textContent=left<0?`חריגה מתקציב של ${money(target)}`:cur?`מתוך ${money(target)} · ${money(Math.floor(left/days))} ליום`:`מתוך ${money(target)}`}
     let t=exp<=target?`יעד ההוצאות ${money(target)}: נשארו ${money(target-exp)} (${Math.round(p*100)}% נוצלו)`:`חריגה של ${money(exp-target)} מעל יעד של ${money(target)}`;
     if(cur&&exp<target){const left=new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-now.getDate()+1;t+=`. אפשר להוציא עד ${money((target-exp)/left)} ביום עד סוף החודש.`}
     $('tinfo').textContent=t;
   }else{
     bar.style.width='0'; bar.classList.remove('over');
+    $('mring').hidden=true;$('barw').hidden=false;$('tinfo').hidden=false;
     $('tinfo').textContent='עוד לא הוגדר יעד הוצאות. אפשר להגדיר אותו במסך ההגדרות.';
   }
 
   /* יעדים לפי קטגוריה */
-  const items=CATS.map((c,i)=>({c,v:sums[i],t:Number(catT[c])||0})).filter(x=>x.t>0).map(x=>({...x,p:x.v/x.t})).sort((a,b)=>b.p-a.p);
+  /* כל קטגוריה בצבע שלה (כמו בעוגה). עם יעד: מול היעד, אדום מ-90%. בלי יעד: יחסית לקטגוריה הגדולה */
+  const all=CATS.map((c,i)=>({c,i,v:sums[i],t:Number(catT[c])||0})).filter(x=>x.t>0||x.v>0);
+  const mx=Math.max(1,...all.map(x=>x.v));
+  const items=[...all.filter(x=>x.t>0).map(x=>({...x,p:x.v/x.t})).sort((a,b)=>b.p-a.p),...all.filter(x=>!x.t).map(x=>({...x,p:x.v/mx})).sort((a,b)=>b.v-a.v)];
   $('ctcard').hidden=!items.length;
-  $('ct').innerHTML=items.map(x=>`<div class="tg" data-cat="${esc(x.c)}" role="button" tabindex="0"><div class="tt"><span>${esc(x.c)}</span><span>${money(x.v)} מתוך ${money(x.t)}</span></div><div class="bar sm"><i class="${x.v>x.t?'over':''}" style="width:${Math.min(100,x.p*100)}%"></i></div><small class="${x.v>x.t?'neg':''}">${x.v>x.t?'חריגה של '+money(x.v-x.t):'נשארו '+money(x.t-x.v)}</small></div>`).join('');
+  $('ct').innerHTML=items.map(x=>{const hot=x.t&&x.p>=0.9,bg=hot?'var(--bad)':color(x.i);
+    return `<div class="tg" data-cat="${esc(x.c)}" role="button" tabindex="0"><div class="tt"><span><i class="cd" style="background:${color(x.i)}"></i>${esc(x.c)}</span><span>${x.t?`${money(x.v)} מתוך ${money(x.t)}`:money(x.v)}</span></div><div class="bar sm"><i style="width:${Math.min(100,x.p*100)}%;background:${bg}"></i></div>${x.t?`<small class="${x.v>x.t?'neg':''}">${x.v>x.t?'חריגה של '+money(x.v-x.t):'נשארו '+money(x.t-x.v)}</small>`:''}</div>`}).join('');
 
   renderRem(); renderLog(tx); renderCat(); renderPpl(); renderSav(exp,inc); loadPending(); loadDocSoon();
 
@@ -3593,7 +3604,7 @@ $('mf').addEventListener('submit',async e=>{
 });
 $('mout').onclick=()=>$('logout').click();
 /* ---------- פריסות מסך הבית: לכל משתמש פריסות משלו (סדר הקוביות ומה מוצג), נשמרות בחשבון שלו ---------- */
-const LAYOUT=[['hero','שעה וברכה'],['pending','תשלומים שממתינים'],['close','סגירת חודש'],['rem','תזכורות החודש'],['entry','תיעוד תנועה'],['month','סיכום החודש'],['savings','חיסכון ומה שנצבר'],['people','הוצאות עבור אנשים'],['targets','יעדים לפי קטגוריה'],['pie','חלוקה לפי קטגוריות'],['log','יומן תנועות']];
+const LAYOUT=[['hero','שעה וברכה'],['pending','תשלומים שממתינים'],['close','סגירת חודש'],['rem','תזכורות החודש'],['entry','תיעוד תנועה'],['month','סיכום החודש'],['savings','חיסכון ומה שנצבר'],['people','הוצאות עבור אנשים'],['targets','לפי קטגוריה (פסים בצבעים)'],['pie','חלוקה לפי קטגוריות'],['log','יומן תנועות']];
 const LDEF=LAYOUT.map(x=>x[0]),LNAME=Object.fromEntries(LAYOUT),LBASE='רגיל';
 function normOrder(v){
   const o=(Array.isArray(v)?v:[]).filter((k,i,a)=>LDEF.includes(k)&&a.indexOf(k)===i);
