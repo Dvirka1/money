@@ -1307,6 +1307,22 @@ $('wnok').onclick=()=>wnDone();
 $('wn').addEventListener('click',e=>{const b=e.target.closest('[data-wn]');if(b){if(b.dataset.wn==='close')clFrom='more';wnDone(b.dataset.wn)}else if(e.target===$('wn'))wnDone()});
 $('wn').addEventListener('keydown',e=>{if(e.key==='Escape')wnDone()});
 
+/* ---------- עוד דפים: מידע קצר על האריחים ---------- */
+async function moreInfo(){
+  const n=new Date(),p=new Date(n.getFullYear(),n.getMonth()-1,1);
+  $('mclose').hidden=$('clcard').hidden;
+  $('mclt').textContent=`סגירת ${monthName(p.getFullYear(),p.getMonth())}`;
+  const on=subList.filter(s=>!subHide.includes(s.key)),up=on.filter(s=>s.up===1).length;
+  $('msb').textContent=on.length?`${money(Math.round(on.reduce((t,s)=>t+s.last/s.per,0)))} בחודש`:'חיובים חוזרים';
+  $('msbb').hidden=!up;$('msbb').textContent=up===1?'1 התייקר':`${up} התייקרו`;
+  $('mfn').textContent=funds.length?`${money(Math.round(fundsMonthly()))} בחודש`:'ביטוח, טסט, חגים';
+  const [g,m]=await Promise.all([sb.from('goals').select('id,name,target').eq('del',false).order('created_at').limit(1),sb.from('goal_moves').select('goal_id,a')]);
+  if(g.error||m.error||!g.data.length) return;
+  const x=g.data[0],sv=(m.data||[]).filter(r=>r.goal_id===x.id).reduce((t,r)=>t+Number(r.a),0);
+  $('mgl').textContent=`${x.name} ${Math.max(0,Math.min(100,Math.round(sv/Number(x.target)*100)))}%`;
+}
+$('mclose').onclick=()=>{clFrom='more';clPick=clDefault();location.hash='close'};
+
 /* ---------- דוחות חודשיים ---------- */
 let reports=[];
 const mKey=(y,m)=>y+'-'+pad(m+1),mLabel=k=>{const [y,m]=k.split('-').map(Number);return monthName(y,m-1)};
@@ -1564,6 +1580,7 @@ function show(){
   if(cur==='v-rs'&&authed) rsInit();
   if(cur==='v-mr'&&authed){$('mrq').value='';renderMr()}
   if(cur==='v-sb'&&authed) loadSubs();
+  if(cur==='v-more'&&authed) moreInfo();
   if(cur==='v-fn'&&authed) loadFunds();
   if(cur==='v-cl'&&authed) clInit();
   if(cur!=='v-rc'&&tw&&!rcBusy){tw.terminate();tw=null} /* משחרר זיכרון של מנוע הקריאה */

@@ -325,6 +325,23 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 .clr:first-child{border-top:0;padding-top:0}.clr small{display:block;color:var(--muted)}
 .clr .amt.sm{grid-column:1/2}
 .clok{color:var(--accent);font-weight:600}
+.tsec{font-size:.85rem;font-weight:600;color:var(--muted);margin:16px 4px 8px}
+.tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:100px;padding:12px;text-align:right;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:16px;cursor:pointer}
+.tile:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tile:active{transform:scale(.98)}
+.tile b{font-size:.95rem;line-height:1.25}
+.tile small{font-size:.8rem;color:var(--muted);line-height:1.3}
+.tgrid .tile:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center;min-height:0;gap:12px}
+.tgrid .tile:last-child:nth-child(odd) b{margin-inline-end:auto}
+.tile.wide{width:100%;flex-direction:row;align-items:center;min-height:0;gap:12px}
+.tile.wide b,.tile.wide small{display:block}
+.tic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none}
+.tic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.g1{background:color-mix(in srgb,var(--card) 82%,#0f9d8a)}.g2{background:color-mix(in srgb,var(--card) 84%,#5b6ee1)}.g3{background:color-mix(in srgb,var(--card) 80%,#e5a23a)}
+.g1b{background:color-mix(in srgb,var(--card) 86%,#0f9d8a);border-color:color-mix(in srgb,var(--line) 50%,#0f9d8a)}
+.g1s{background:var(--accent);color:var(--accent-ink)}
+.tbd{position:absolute;top:10px;left:10px;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--card) 82%,var(--bad));color:var(--bad)}
 </style>
 </head>
 <body>
@@ -522,18 +539,28 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 </div>
 
 <div id="v-more" hidden>
-  <div class="top" style="margin-bottom:16px"><h1>עוד דפים</h1><button class="pill" id="mrback">חזרה</button></div>
-  <button class="nav" id="nvrc"><span><b>קבלות</b><small>צילום קבלה וזיהוי אוטומטי של הסכום והקטגוריה</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <button class="nav" id="nvpr"><span><b>השוואת מחירים</b><small>באיזו רשת עדיף לקנות כל מוצר, לפי הקבלות שצולמו</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <button class="nav" id="nvrt2"><span><b>תיעוד לחודש אחר</b><small>חשבונית שהגיעה באיחור, או הכנסה לחודש הבא</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <button class="nav" id="nvim"><span><b>ייבוא פירוט אשראי או בנק</b><small>מוצאים הוצאות ששכחתם לרשום, ומוסיפים אותן בלחיצה</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <button class="nav" id="nvdc"><span><b>תיק מסמכים</b><small>קבלות על תרומות לזיכוי ממס, ותעודות אחריות עם תזכורת</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <button class="nav" id="nvgl"><span><b>יעדי חיסכון</b><small>מטרות כמו חופשה או קרן חירום, עם הפקדות ופס התקדמות</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <button class="nav" id="nvcl"><span><b>סגירת חודש</b><small>בדיקה מה חסר בחודש לפני שסוגרים אותו ושומרים דוח</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <button class="nav" id="nvsb"><span><b>מנויים וחיובים חוזרים</b><small>מה יורד כל חודש, כמה זה עולה בשנה, והתראה כשמחיר עולה</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <button class="nav" id="nvfn"><span><b>קופות להוצאות שנתיות</b><small>ביטוח, טסט, חגים: הפרשה קבועה כל חודש כדי שלא יפתיעו</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <button class="nav" id="nvrp"><span><b>דוחות חודשיים</b><small>סיכום אוטומטי של כל חודש: חיסכון, חריגות והשוואה לחודש הקודם</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <button class="nav" id="nvds"><span><b>מחשבון הנחה</b><small>הנחה של 18%, 20%, 25% או 30% על מחיר</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <div class="top" style="margin-bottom:14px"><h1>עוד דפים</h1><button class="pill" id="mrback">חזרה</button></div>
+  <button class="tile wide g1b" id="mclose" type="button" hidden><span class="tic g1s"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M16 3v4M8 3v4M4 10h16M9 15l2 2 4-4"/></svg></span><span><b id="mclt">סגירת החודש</b><small>בדיקה קצרה מה חסר, ואז שמירת הדוח</small></span></button>
+  <h3 class="tsec">החודש שלי</h3>
+  <div class="tgrid">
+    <button class="tile" id="nvcl" type="button"><span class="tic g1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M16 3v4M8 3v4M4 10h16M9 15l2 2 4-4"/></svg></span><b>סגירת חודש</b><small>מה חסר לפני הדוח</small></button>
+    <button class="tile" id="nvrp" type="button"><span class="tic g1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M10 20V4M15 20v-7M20 20v-4"/></svg></span><b>דוחות חודשיים</b><small>חיסכון והשוואה</small></button>
+    <button class="tile" id="nvim" type="button"><span class="tic g1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span><b>ייבוא פירוט אשראי</b><small>הוצאות ששכחתם</small></button>
+    <button class="tile" id="nvrt2" type="button"><span class="tic g1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M16 3v4M8 3v4M4 10h16M12 13v3l2 1"/></svg></span><b>תיעוד לחודש אחר</b><small>חשבונית באיחור</small></button>
+  </div>
+  <h3 class="tsec">חיסכון ותכנון</h3>
+  <div class="tgrid">
+    <button class="tile" id="nvsb" type="button"><span class="tbd" id="msbb" hidden></span><span class="tic g2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 12v3a3 3 0 0 1-3 3H5M8 21l-3-3 3-3"/></svg></span><b>מנויים</b><small id="msb">חיובים חוזרים</small></button>
+    <button class="tile" id="nvfn" type="button"><span class="tic g2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4-8 4z"/><path d="M4 8v8l8 4 8-4V8M12 12v8"/></svg></span><b>קופות שנתיות</b><small id="mfn">ביטוח, טסט, חגים</small></button>
+    <button class="tile" id="nvgl" type="button"><span class="tic g2"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/></svg></span><b>יעדי חיסכון</b><small id="mgl">חופשה, קרן חירום</small></button>
+  </div>
+  <h3 class="tsec">קניות ומסמכים</h3>
+  <div class="tgrid">
+    <button class="tile" id="nvrc" type="button"><span class="tic g3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/></svg></span><b>קבלות</b><small>צילום וזיהוי</small></button>
+    <button class="tile" id="nvpr" type="button"><span class="tic g3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M7 20h10M5 8h14M5 8l-3 6a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/></svg></span><b>השוואת מחירים</b><small>איפה הכי זול</small></button>
+    <button class="tile" id="nvdc" type="button"><span class="tic g3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><b>תיק מסמכים</b><small>תרומות ואחריות</small></button>
+    <button class="tile" id="nvds" type="button"><span class="tic g3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg></span><b>מחשבון הנחה</b><small>18% עד 30%</small></button>
+  </div>
 </div>
 
 <div id="v-im" hidden>
@@ -819,6 +846,6 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 
 <div id="toast"><div><span id="msg"></span><button id="undo">ביטול</button></div></div>
 
-<script src="app.js?v=6420a0c25a"></script>
+<script src="app.js?v=cb571242d4"></script>
 </body>
 </html>
