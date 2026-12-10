@@ -1392,6 +1392,7 @@ function dlBlob(blob,name){const url=URL.createObjectURL(blob),l=document.create
 async function loadBackups(){
   const {data,error}=await sb.rpc('backup_list');
   if(error){$('bklist').innerHTML='<p class="hint">לא ניתן לטעון את רשימת הגיבויים.</p>';return}
+  $('bksum').textContent=data&&data.length?`גיבוי אחרון: ${new Date(data[0].taken_at).toLocaleString('he-IL',{dateStyle:'medium',timeStyle:'short'})}`:'עדיין אין גיבויים';
   $('bklist').innerHTML=(data||[]).slice(0,6).map(b=>`<div class="li"><div><b>${new Date(b.taken_at).toLocaleString('he-IL',{dateStyle:'medium',timeStyle:'short'})}</b><br><small>${Math.max(1,Math.round(b.bytes/1024))} KB</small></div><div style="display:flex;gap:6px"><button class="lb" data-bk="${b.id}" data-f="xlsx">Excel</button><button class="lb" data-bk="${b.id}" data-f="json">JSON</button></div></div>`).join('')||'<p class="hint">עדיין אין גיבויים. הראשון ייווצר בשבת הקרובה, או בלחיצה על "גיבוי עכשיו".</p>';
 }
 $('bknow').onclick=async()=>{$('bknow').disabled=true;const {error}=await sb.rpc('take_backup');$('bknow').disabled=false;if(error){flash('הגיבוי נכשל. בדקו חיבור');return}flash('נשמר גיבוי');loadBackups()};
