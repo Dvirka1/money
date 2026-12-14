@@ -1185,7 +1185,7 @@ function fundsSoon(){return funds.map(f=>({...f,...fundState(f)})).filter(f=>day
 async function loadFunds(){
   const {data,error}=await sb.from('funds').select('*').eq('del',false).order('due');
   if(error){$('fnlist').innerHTML='<p class="hint">לא ניתן לטעון את הקופות. בדקו חיבור.</p>';return}
-  funds=data;renderFunds();
+  funds=data;renderFunds();renderFundSum();
 }
 function renderFunds(){
   const all=funds.map(f=>({...f,...fundState(f)})).sort((x,y)=>x.next<y.next?-1:1);
@@ -1333,6 +1333,34 @@ async function moreInfo(){
   $('mgl').textContent=`${x.name} ${Math.max(0,Math.min(100,Math.round(sv/Number(x.target)*100)))}%`;
 }
 $('mclose').onclick=()=>{clFrom='more';clPick=clDefault();location.hash='close'};
+
+/* ---------- מסך הבית בשלושה מסכים: ראשי, חיסכון, יעדים ---------- */
+const SCR={hero:'*',rem:'main',pending:'main',close:'main',entry:'main',month:'main',people:'main',log:'main',savings:'save',pie:'save',targets:'main',goalsum:'goals',fundsum:'goals'};
+var scr=['main','save','goals'].includes(lget('budget-scr','main'))?lget('budget-scr','main'):'main';
+function setScr(s,quiet){
+  scr=s;lset('budget-scr',s);
+  $('v-home').querySelectorAll(':scope>section[data-k]').forEach(el=>{const w=SCR[el.dataset.k]||'main';el.classList.toggle('scroff',w!=='*'&&w!==s)});
+  $('scrnav').querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.scr===s)));
+  if(s==='goals'&&authed){renderGoalSum();renderFundSum()}
+  if(!quiet) window.scrollTo(0,0);
+}
+$('scrnav').onclick=e=>{const b=e.target.closest('[data-scr]');if(b)setScr(b.dataset.scr)};
+$('gsopen').onclick=()=>{location.hash='goals'};
+$('fsopen').onclick=()=>{location.hash='funds'};
+let gsSeq=0;
+async function renderGoalSum(){
+  const my=++gsSeq;
+  const [g,m]=await Promise.all([sb.from('goals').select('id,name,target,due').eq('del',false).order('created_at'),sb.from('goal_moves').select('goal_id,a')]);
+  if(my!==gsSeq) return;
+  if(g.error||m.error){$('gslist').innerHTML='<p class="hint">לא ניתן לטעון את היעדים.</p>';return}
+  const sv={};(m.data||[]).forEach(r=>{sv[r.goal_id]=(sv[r.goal_id]||0)+Number(r.a)});
+  $('gslist').innerHTML=g.data.map(x=>{const s=Math.max(0,sv[x.id]||0),t=Number(x.target)||1,p=Math.min(100,Math.round(s/t*100));
+    return `<div class="gsr"><div class="tt"><b>${esc(x.name)}</b><span>${money(s)} מתוך ${money(t)}</span></div><div class="bar sm"><i style="width:${p}%"></i></div><small>${p}%${x.due?` · עד ${dTxt(x.due)}`:''}</small></div>`}).join('')||'<p class="hint">עדיין אין יעדי חיסכון. אפשר להוסיף ב"ניהול".</p>';
+}
+function renderFundSum(){
+  const all=funds.map(f=>({...f,...fundState(f)})).sort((x,y)=>x.next<y.next?-1:1);
+  $('fslist').innerHTML=all.map(f=>`<div class="gsr"><div class="tt"><b>${esc(f.name)}</b><span>${money(Math.round(f.saved))} מתוך ${money(f.amt)}</span></div><div class="bar sm"><i style="width:${Math.round(f.p*100)}%"></i></div><small>${money(Math.round(f.monthly))} בחודש · התשלום הבא ב-${dTxt(f.next)}</small></div>`).join('')||'<p class="hint">עדיין אין קופות. אפשר להוסיף ב"ניהול".</p>';
+}
 
 /* ---------- דוחות חודשיים ---------- */
 let reports=[];
@@ -1592,6 +1620,7 @@ function show(){
   if(cur==='v-rs'&&authed) rsInit();
   if(cur==='v-mr'&&authed){$('mrq').value='';renderMr()}
   if(cur==='v-sb'&&authed) loadSubs();
+  $('scrnav').hidden=!(authed&&cur==='v-home');document.body.classList.toggle('hasnav',!$('scrnav').hidden);
   if(cur==='v-more'&&authed) moreInfo();
   if(cur==='v-fn'&&authed) loadFunds();
   if(cur==='v-cl'&&authed) clInit();
@@ -3604,7 +3633,7 @@ $('mf').addEventListener('submit',async e=>{
 });
 $('mout').onclick=()=>$('logout').click();
 /* ---------- פריסות מסך הבית: לכל משתמש פריסות משלו (סדר הקוביות ומה מוצג), נשמרות בחשבון שלו ---------- */
-const LAYOUT=[['hero','שעה וברכה'],['pending','תשלומים שממתינים'],['close','סגירת חודש'],['rem','תזכורות החודש'],['entry','תיעוד תנועה'],['month','סיכום החודש'],['savings','חיסכון ומה שנצבר'],['people','הוצאות עבור אנשים'],['targets','לפי קטגוריה (פסים בצבעים)'],['pie','חלוקה לפי קטגוריות'],['log','יומן תנועות']];
+const LAYOUT=[['hero','שעה וברכה'],['pending','תשלומים שממתינים'],['close','סגירת חודש'],['rem','תזכורות החודש'],['entry','תיעוד תנועה'],['month','סיכום החודש'],['savings','חיסכון ומה שנצבר'],['people','הוצאות עבור אנשים'],['goalsum','יעדי חיסכון'],['fundsum','קופות שנתיות'],['targets','לפי קטגוריה (פסים בצבעים)'],['pie','חלוקה לפי קטגוריות'],['log','יומן תנועות']];
 const LDEF=LAYOUT.map(x=>x[0]),LNAME=Object.fromEntries(LAYOUT),LBASE='רגיל';
 function normOrder(v){
   const o=(Array.isArray(v)?v:[]).filter((k,i,a)=>LDEF.includes(k)&&a.indexOf(k)===i);
@@ -3625,6 +3654,7 @@ function normLys(v,old){
 function applyLayout(){
   const L=curLy(),home=$('v-home');
   L.o.forEach((k,i)=>{const el=home.querySelector(`:scope>section[data-k="${k}"]`);if(el){el.style.order=i;el.classList.toggle('lyoff',L.h.includes(k))}});
+  setScr(scr,true);
   $('lysel').innerHTML=lys.list.map(x=>`<option${x.n===L.n?' selected':''}>${esc(x.n)}</option>`).join('');
   $('lydel').hidden=lys.list.length<2;
   $('lyl').innerHTML=L.o.map(k=>`<li data-k="${k}"${L.h.includes(k)?' class="off"':''}><span class="grip" tabindex="0" role="button" aria-label="גרירה של ${esc(LNAME[k])}. אפשר גם בחצים במקלדת" aria-roledescription="פריט שאפשר לגרור"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg></span><span class="ln">${esc(LNAME[k])}</span><label class="lyv"><input type="checkbox"${L.h.includes(k)?'':' checked'} aria-label="להציג את ${esc(LNAME[k])}"><span>מוצג</span></label></li>`).join('');

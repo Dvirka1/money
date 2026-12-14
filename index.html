@@ -360,6 +360,17 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 .mring .rl{display:block;font-size:1.8rem;font-weight:800;line-height:1.15;margin:2px 0}
 .tg .cd{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:7px;vertical-align:1px}
 @media (prefers-reduced-motion:reduce){.ring .ra{transition:none}}
+.scroff{display:none!important}
+.scrnav{position:fixed;z-index:15;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(448px,calc(100% - 24px));display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px;border-radius:20px;background:color-mix(in srgb,var(--card) 92%,transparent);border:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 6px 22px rgba(0,0,0,.18)}
+.scrnav button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:54px;padding:6px 4px;border:0;border-radius:14px;background:none;color:var(--muted);font:700 .8rem 'Heebo',sans-serif;cursor:pointer}
+.scrnav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;padding:3px 14px;box-sizing:content-box;border-radius:999px}
+.scrnav button[aria-current="true"]{color:var(--accent)}
+.scrnav button[aria-current="true"] svg{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.scrnav button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+body.hasnav main{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+body.hasnav #toast{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+.gsr{padding:10px 0;border-top:1px solid var(--line)}.gsr:first-child{border-top:0;padding-top:4px}
+.gsr .tt{display:flex;justify-content:space-between;gap:8px;font-size:.95rem}.gsr small{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -444,6 +455,14 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
     <div id="plist"></div>
   </section>
 
+  <section class="card" data-k="goalsum">
+    <div class="lh"><h2 style="margin:0">יעדי חיסכון</h2><button class="btn" id="gsopen" type="button">ניהול</button></div>
+    <div id="gslist"><p class="hint">טוען…</p></div>
+  </section>
+  <section class="card" data-k="fundsum">
+    <div class="lh"><h2 style="margin:0">קופות שנתיות</h2><button class="btn" id="fsopen" type="button">ניהול</button></div>
+    <div id="fslist"></div>
+  </section>
   <section class="card" id="ctcard" data-k="targets" hidden>
     <h2>לפי קטגוריה</h2>
     <div id="ct"></div>
@@ -869,6 +888,11 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 
 <div id="toast"><div><span id="msg"></span><button id="undo">ביטול</button></div></div>
 
-<script src="app.js?v=60ecbb8ddf"></script>
+<nav class="scrnav" id="scrnav" aria-label="מסכים" hidden>
+  <button type="button" data-scr="main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg><span>ראשי</span></button>
+  <button type="button" data-scr="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>חיסכון</span></button>
+  <button type="button" data-scr="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></svg><span>יעדים</span></button>
+</nav>
+<script src="app.js?v=610af64d5e"></script>
 </body>
 </html>
