@@ -371,6 +371,9 @@ body.hasnav main{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
 body.hasnav #toast{bottom:calc(48px + env(safe-area-inset-bottom,0px))}
 .gsr{padding:10px 0;border-top:1px solid var(--line)}.gsr:first-child{border-top:0;padding-top:4px}
 .gsr .tt{display:flex;justify-content:space-between;gap:8px;font-size:.95rem}.gsr small{color:var(--muted)}
+.orr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.orr:first-child{border-top:0;padding-top:0}.orr small{color:var(--muted)}.orr .v{font-weight:700;white-space:nowrap}.orr .acts{grid-column:1/-1;display:flex;gap:6px;margin-top:4px}
+.orr .v.pos{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -602,6 +605,7 @@ body.hasnav #toast{bottom:calc(48px + env(safe-area-inset-bottom,0px))}
     <button class="tile" id="nvpr" type="button"><span class="tic g3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M7 20h10M5 8h14M5 8l-3 6a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/></svg></span><b>השוואת מחירים</b><small>איפה הכי זול</small></button>
     <button class="tile" id="nvdc" type="button"><span class="tic g3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><b>תיק מסמכים</b><small>תרומות ואחריות</small></button>
     <button class="tile" id="nvds" type="button"><span class="tic g3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg></span><b>מחשבון הנחה</b><small>18% עד 30%</small></button>
+  <button class="tile" id="nvorg" type="button"><span class="tic g3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6M3 20h18"/></svg></span><b>הוצאות עמותה</b><small id="morg">לא נספרות בבית</small></button>
   </div>
   <h3 class="tsec">חיסכון ותכנון</h3>
   <div class="tgrid">
@@ -752,6 +756,19 @@ body.hasnav #toast{bottom:calc(48px + env(safe-area-inset-bottom,0px))}
   </section>
   <section class="card"><h2 id="clh">מה כדאי לבדוק</h2><div id="cllist"><p class="hint">בודק…</p></div></section>
   <button class="btn main" id="clgo" type="button" style="width:100%">סגירת החודש ושמירת דוח</button>
+</div>
+
+<div id="v-org" hidden>
+  <div class="top" style="margin-bottom:16px"><h1>הוצאות עמותה</h1><button class="pill" id="orgback">חזרה</button></div>
+  <section class="card">
+    <p class="hint" style="margin-top:0">הוצאות בקטגוריות שיש בשמן "עמותה" נשמרות כאן ולא נספרות בהוצאות של הבית, בתקציב, בחיסכון ובדוחות. גם החזרים מהעמותה לא נספרים כהכנסה.</p>
+    <label class="lbl" for="orgp">תקופה</label><select class="txt" id="orgp" style="width:100%;margin:0"></select>
+    <div class="two" style="margin-top:12px"><div><small>הוצאתי</small><b id="orgo">₪0</b><small id="orgon"></small></div><div><small>הוחזר לי</small><b id="orgi">₪0</b><small id="orgb"></small></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button class="btn" id="orgxl" type="button">הורדת אקסל</button><button class="btn main" id="orgpdf" type="button">PDF עם הקבלות</button></div>
+    <p class="hint" id="orgst" style="margin:8px 0 0" role="status"></p>
+  </section>
+  <section class="card"><h2>התנועות</h2><div id="orglist"><p class="hint">טוען…</p></div></section>
+  <input type="file" id="orgfile" accept="image/*" hidden>
 </div>
 
 <div id="v-rp" hidden>
@@ -909,6 +926,6 @@ body.hasnav #toast{bottom:calc(48px + env(safe-area-inset-bottom,0px))}
   <button type="button" data-scr="people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.2a3.2 3.2 0 0 1 0 6.1M17.5 13.6A5.5 5.5 0 0 1 20.5 19"/></svg><span>אנשים</span></button>
   <button type="button" data-scr="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></svg><span>יעדים</span></button>
 </nav>
-<script src="app.js?v=9d0ec26b83"></script>
+<script src="app.js?v=3c79b76690"></script>
 </body>
 </html>

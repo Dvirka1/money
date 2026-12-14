@@ -11,6 +11,8 @@ const IMPORT_BY='טבלת אקסל'; /* תנועות שנוספו מייבוא �
 const DON='תרומה'; /* הוצאה בקטגוריה הזו נרשמת גם בתיק המסמכים, בלשונית התרומות */
 /* הוצאות עבור אנשים: לא נספרות בהוצאות ובהכנסות של המשק, ומוצגות בקוביה נפרדת */
 const P_OUT='עבור אחרים',P_IN='החזר מאחרים',isPpl=x=>x.c===P_OUT||x.c===P_IN;
+/* הוצאות והחזרים של העמותה: לא חלק מהכסף של הבית */
+const isOrg=x=>/עמותה/.test(String(x.c||'')),isOff=x=>isPpl(x)||isOrg(x);
 let allTx=[],pplTx=[],pdir='out',pmeth='ביט';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -173,7 +175,7 @@ function render(){
   const m=tx.filter(x=>!x.del);
   const sums=CATS.map(()=>0); let exp=0,inc=0;
   m.forEach(x=>{
-    if(isPpl(x)) return;
+    if(isOff(x)) return;
     if(x.type==='i') inc+=x.a;
     else{exp+=x.a;const i=CATS.indexOf(x.c);if(i>=0)sums[i]+=x.a}
   });
@@ -1138,7 +1140,7 @@ async function subFetch(){
 }
 function subDetect(rows){
   const g={};
-  rows.forEach(r=>{if(!r.note||isPpl(r))return;const k=subKey(r.note);if(k.length<2)return;const s0=(g[k]=g[k]||{key:k,c:r.c,list:[]});s0.name=String(r.note).replace(/[\d*#]{3,}/g,' ').replace(/\s+/g,' ').trim()||r.note;s0.c=r.c;s0.list.push({a:Number(r.a),t:Number(r.t)})});
+  rows.forEach(r=>{if(!r.note||isOff(r))return;const k=subKey(r.note);if(k.length<2)return;const s0=(g[k]=g[k]||{key:k,c:r.c,list:[]});s0.name=String(r.note).replace(/[\d*#]{3,}/g,' ').replace(/\s+/g,' ').trim()||r.note;s0.c=r.c;s0.list.push({a:Number(r.a),t:Number(r.t)})});
   const now=Date.now(),out=[];
   Object.values(g).forEach(s=>{
     const L=s.list;if(L.length<3) return;
@@ -1267,7 +1269,7 @@ async function clCheck(){
   ]);
   if(my!==clSeq) return;
   if(a.error){$('cllist').innerHTML='<p class="hint">לא ניתן לבדוק. בדקו חיבור.</p>';return}
-  const rows=a.data.filter(x=>!isPpl(x)).map(x=>({...x,a:Number(x.a),t:Number(x.t)}));
+  const rows=a.data.filter(x=>!isOff(x)).map(x=>({...x,a:Number(x.a),t:Number(x.t)}));
   const cur=rows.filter(x=>x.t>=s),prevM=[1,2,3].map(i=>{const a0=new Date(y,m-1-i,1).getTime(),a1=new Date(y,m-i,1).getTime();return rows.filter(x=>x.t>=a0&&x.t<a1)});
   const items=[];
   /* 1. הוראות קבע שלא נרשמו בחודש הזה */
@@ -1343,6 +1345,7 @@ async function moreInfo(){
   const on=subList.filter(s=>!subHide.includes(s.key)),up=on.filter(s=>s.up===1).length;
   $('msb').textContent=on.length?`${money(Math.round(on.reduce((t,s)=>t+s.last/s.per,0)))} בחודש`:'חיובים חוזרים';
   $('msbb').hidden=!up;$('msbb').textContent=up===1?'1 התייקר':`${up} התייקרו`;
+  {const y=new Date().getFullYear(),s=allTx.filter(x=>isOrg(x)&&x.type==='e'&&new Date(x.t).getFullYear()===y).reduce((t,x)=>t+x.a,0);$('morg').textContent=s?`${money(Math.round(s))} השנה`:'לא נספרות בבית'}
   $('mfn').textContent=funds.length?`${money(Math.round(fundsMonthly()))} בחודש`:'ביטוח, טסט, חגים';
   const [g,m]=await Promise.all([sb.from('goals').select('id,name,target').eq('del',false).order('created_at').limit(1),sb.from('goal_moves').select('goal_id,a')]);
   if(g.error||m.error||!g.data.length) return;
@@ -1400,6 +1403,134 @@ $('pwf').addEventListener('submit',async e=>{
   $('pwn').value='';$('pwr').value='';$('pwshow').checked=false;$('pwn').type='password';$('pwr').type='password';$('pwfold').open=false;
   flash('הסיסמה עודכנה. בכניסה הבאה משתמשים בסיסמה החדשה');
 });
+
+/* ---------- הוצאות עמותה: נשמרות בנפרד, עם אקסל ו-PDF של הקבלות ---------- */
+let orgRows=[],orgUp=null;
+function orgPeriods(){
+  const n=new Date(),o=[['all','הכול']];
+  o.push([`y${n.getFullYear()}`,`שנת ${n.getFullYear()}`],[`y${n.getFullYear()-1}`,`שנת ${n.getFullYear()-1}`]);
+  for(let i=0;i<12;i++){const d=new Date(n.getFullYear(),n.getMonth()-i,1);o.push([`m${keyOf(d.getFullYear(),d.getMonth())}`,monthName(d.getFullYear(),d.getMonth())])}
+  return o;
+}
+function orgRange(v){
+  if(v[0]==='y'){const y=+v.slice(1);return [new Date(y,0,1).getTime(),new Date(y+1,0,1).getTime()]}
+  if(v[0]==='m'){const [y,m]=v.slice(1).split('-').map(Number);return [new Date(y,m-1,1).getTime(),new Date(y,m,1).getTime()]}
+  return [0,8.64e15];
+}
+const orgLabel=()=>{const o=$('orgp');return o.options[o.selectedIndex]?o.options[o.selectedIndex].text:''};
+async function loadOrg(){
+  if(!$('orgp').options.length){$('orgp').innerHTML=orgPeriods().map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join('');$('orgp').value=`y${new Date().getFullYear()}`}
+  const [s,e]=orgRange($('orgp').value);
+  $('orglist').innerHTML='<p class="hint">טוען…</p>';
+  const {data,error}=await sb.from('tx').select('id,type,a,c,t,note,receipt,by_name').eq('del',false).ilike('c','%עמותה%').gte('t',s).lt('t',e).order('t',{ascending:true}).limit(2000);
+  if(error){$('orglist').innerHTML='<p class="hint">לא ניתן לטעון. בדקו חיבור.</p>';return}
+  orgRows=data.filter(isOrg).map(x=>({...x,a:Number(x.a),t:Number(x.t)}));
+  renderOrg();
+}
+function renderOrg(){
+  const out=orgRows.filter(x=>x.type==='e'),inn=orgRows.filter(x=>x.type==='i');
+  const so=out.reduce((t,x)=>t+x.a,0),si=inn.reduce((t,x)=>t+x.a,0),nr=out.filter(x=>x.receipt).length;
+  $('orgo').textContent=money(Math.round(so*100)/100);$('orgi').textContent=money(Math.round(si*100)/100);
+  $('orgon').textContent=out.length?`${out.length} הוצאות · ${nr} עם קבלה`:'';
+  $('orgb').textContent=so-si>0.005?`נשאר לקבל ${money(Math.round((so-si)*100)/100)}`:si-so>0.005?`הוחזר יותר ב-${money(Math.round((si-so)*100)/100)}`:out.length?'הכול הוחזר':'';
+  $('orgpdf').disabled=!out.length;$('orgxl').disabled=!orgRows.length;
+  $('orglist').innerHTML=orgRows.map(x=>`<div class="orr" data-id="${esc(x.id)}"><div><b>${esc(x.note||x.c)}</b><br><small>${new Date(x.t).toLocaleDateString('he-IL')} · ${esc(x.c)}${x.type==='e'?(x.receipt?' · יש קבלה':' · <span class="neg">אין קבלה</span>'):''}</small></div><span class="v${x.type==='i'?' pos':''}">${x.type==='i'?'+':''}${money(x.a)}</span>
+    ${x.type==='e'?`<div class="acts">${x.receipt?'<button class="lb" type="button" data-ov>הצגת הקבלה</button>':''}<button class="lb" type="button" data-oa>${x.receipt?'החלפת קבלה':'צירוף קבלה'}</button></div>`:''}</div>`).join('')||'<p class="hint">אין הוצאות עמותה בתקופה הזו. כדי שהוצאה תופיע כאן, בחרו קטגוריה שיש בשמה "עמותה", למשל "דלק - עמותה".</p>';
+}
+$('orgp').addEventListener('change',loadOrg);
+$('orglist').addEventListener('click',async e=>{
+  const r=e.target.closest('[data-id]');if(!r)return;const x=orgRows.find(z=>String(z.id)===r.dataset.id);if(!x)return;
+  if(e.target.closest('[data-ov]')){const {data}=await sb.storage.from('receipts').createSignedUrl(x.receipt,3600);if(data&&data.signedUrl)zvOpen(data.signedUrl);else flash('לא ניתן לפתוח את התמונה');return}
+  if(e.target.closest('[data-oa]')){orgUp=x;$('orgfile').value='';$('orgfile').click()}
+});
+/* תמונה מהטלפון: מוקטנת ל-JPEG (עד 2000 פיקסלים בצד הארוך) לפני העלאה */
+function toJpeg(file,max=2000,q=0.85){
+  return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);
+      const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('jpeg')),'image/jpeg',q)};
+    im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('image'))};im.src=u});
+}
+$('orgfile').addEventListener('change',async()=>{
+  const f=$('orgfile').files[0],x=orgUp;orgUp=null;if(!f||!x)return;
+  let blob;try{blob=await toJpeg(f)}catch(err){flash('לא ניתן לקרוא את התמונה');return}
+  if(blob.size>4e6){flash('התמונה גדולה מדי');return}
+  const d=new Date(),id=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(16).slice(2)),path=`${d.getFullYear()}-${pad(d.getMonth()+1)}/${id}.jpg`;
+  const up=await sb.storage.from('receipts').upload(path,blob,{contentType:'image/jpeg',upsert:false});
+  if(up.error){flash('לא ניתן להעלות את התמונה. בדקו חיבור');return}
+  const {error}=await sb.from('tx').update({receipt:path}).eq('id',x.id);
+  if(error){sb.storage.from('receipts').remove([path]);flash('לא ניתן לצרף את הקבלה');return}
+  flash('הקבלה צורפה');loadOrg();
+});
+$('orgxl').onclick=()=>{
+  if(typeof XLSX==='undefined'){flash('הורדת אקסל לא זמינה כרגע');return}
+  const so=orgRows.filter(x=>x.type==='e').reduce((t,x)=>t+x.a,0),si=orgRows.filter(x=>x.type==='i').reduce((t,x)=>t+x.a,0);
+  const rows=[['תאריך','סוג','קטגוריה','פירוט','סכום','קבלה','נרשם על ידי'],...orgRows.map(x=>[new Date(x.t).toLocaleDateString('he-IL'),x.type==='i'?'החזר':'הוצאה',x.c,x.note||'',x.type==='i'?x.a:-x.a,x.receipt?'יש':'אין',x.by_name===IMPORT_BY?'טבלת אקסל':(x.by_name||'')]),[],['סך הוצאות','','','',-Math.round(so*100)/100],['סך החזרים','','','',Math.round(si*100)/100],['נשאר לקבל','','','',Math.round((so-si)*100)/100]];
+  const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:11},{wch:7},{wch:16},{wch:28},{wch:10},{wch:6},{wch:12}];
+  const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'עמותה');
+  dlBlob(new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`amuta-${$('orgp').value}.xlsx`);
+};
+/* PDF: כל עמוד הוא תמונת JPEG בגודל A4. עמוד סיכום, ואחריו קבלה בכל עמוד לפי סדר התאריכים */
+function pdfFromJpegs(pages){
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const push=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+  const n=pages.length,kids=[];for(let i=0;i<n;i++)kids.push(`${3+i*3} 0 R`);
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const obj=(id,body)=>{offs[id]=len;push(`${id} 0 obj\n`);body();push('\nendobj\n')};
+  obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2,()=>push(`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`));
+  pages.forEach((p,i)=>{const pid=3+i*3,cid=pid+1,iid=pid+2,W=595.28,H=841.89;
+    const cs=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    obj(pid,()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${iid} 0 R >> >> /Contents ${cid} 0 R >>`));
+    obj(cid,()=>push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(iid,()=>{push(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>\nstream\n`);push(p.bytes);push('\nendstream')})});
+  const total=3+n*3,xref=len;let x=`xref\n0 ${total}\n0000000000 65535 f \n`;
+  for(let i=1;i<total;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  push(x+`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+const PW=1240,PH=1754; /* A4 ב-150 נקודות לאינץ' */
+function pdfCanvas(){const c=document.createElement('canvas');c.width=PW;c.height=PH;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,PW,PH);g.fillStyle='#111';g.direction='rtl';g.textAlign='right';return [c,g]}
+const pdfFont=(g,s,w)=>{g.font=`${w||400} ${s}px Heebo, Arial, sans-serif`};
+async function canvasJpeg(c){const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));return {w:c.width,h:c.height,bytes:new Uint8Array(await b.arrayBuffer())}}
+function fitText(g,t,w){t=String(t);if(g.measureText(t).width<=w)return t;while(t.length>1&&g.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'}
+$('orgpdf').onclick=async()=>{
+  const out=orgRows.filter(x=>x.type==='e');if(!out.length)return;
+  const b=$('orgpdf');b.disabled=true;$('orgst').textContent='מכין את הקובץ…';
+  try{
+    await (document.fonts&&document.fonts.ready);
+    const pages=[],M=90,R=PW-M,per=34,so=out.reduce((t,x)=>t+x.a,0),si=orgRows.filter(x=>x.type==='i').reduce((t,x)=>t+x.a,0);
+    for(let s=0;s<out.length;s+=per){
+      const [c,g]=pdfCanvas();let y=M+20;
+      if(!s){pdfFont(g,44,700);g.fillText('הוצאות עמותה',R,y+30);pdfFont(g,26);g.fillStyle='#555';g.fillText(`${orgLabel()} · ${out.length} הוצאות · סך הכול ${money(Math.round(so*100)/100)}${si?` · הוחזר ${money(Math.round(si*100)/100)}`:''}`,R,y+80);g.fillText(`הופק ב-${new Date().toLocaleDateString('he-IL')}`,R,y+118);y+=170}
+      pdfFont(g,22,700);g.fillStyle='#111';const cols=[R,R-170,R-660,R-860];
+      ['תאריך','פירוט','קטגוריה','סכום'].forEach((t,i)=>g.fillText(t,cols[i],y));g.fillRect(M,y+14,PW-2*M,2);y+=50;
+      pdfFont(g,22);
+      out.slice(s,s+per).forEach((x,i)=>{g.fillStyle=i%2?'#fff':'#f4f6f8';g.fillRect(M,y-30,PW-2*M,40);g.fillStyle='#111';
+        g.fillText(new Date(x.t).toLocaleDateString('he-IL'),cols[0],y);g.fillText(fitText(g,x.note||'—',460),cols[1],y);g.fillText(fitText(g,x.c,180),cols[2],y);
+        g.textAlign='left';g.fillText(money(x.a)+(x.receipt?'':'  (ללא קבלה)'),M+10,y);g.textAlign='right';y+=40});
+      pdfFont(g,18);g.fillStyle='#888';g.fillText(`עמוד ${pages.length+1}`,R,PH-50);
+      pages.push(await canvasJpeg(c));
+    }
+    const wr=out.filter(x=>x.receipt);
+    if(wr.length){
+      const {data:urls}=await sb.storage.from('receipts').createSignedUrls(wr.map(x=>x.receipt),600);
+      for(let i=0;i<wr.length;i++){
+        const x=wr[i],u=urls&&urls[i]&&urls[i].signedUrl;$('orgst').textContent=`מוסיף קבלות… ${i+1} מתוך ${wr.length}`;
+        const [c,g]=pdfCanvas();pdfFont(g,30,700);g.fillText(`${new Date(x.t).toLocaleDateString('he-IL')} · ${fitText(g,x.note||x.c,640)} · ${money(x.a)}`,R,M+20);
+        pdfFont(g,20);g.fillStyle='#666';g.fillText(`קבלה ${i+1} מתוך ${wr.length} · ${x.c}`,R,M+58);
+        try{
+          if(!u)throw 0;const r=await fetch(u);if(!r.ok)throw 0;const bm=await createImageBitmap(await r.blob());
+          const bw=PW-2*M,bh=PH-M-110-M,s=Math.min(bw/bm.width,bh/bm.height),w=bm.width*s,h=bm.height*s;
+          g.drawImage(bm,M+(bw-w)/2,M+100+(bh-h)/2,w,h);bm.close&&bm.close();
+        }catch(err){g.fillStyle='#b00';pdfFont(g,24);g.fillText('לא ניתן היה לטעון את תמונת הקבלה',R,M+160)}
+        pages.push(await canvasJpeg(c));
+      }
+    }
+    dlBlob(pdfFromJpegs(pages),`amuta-${$('orgp').value}.pdf`);
+    $('orgst').textContent=`נוצר קובץ PDF עם ${pages.length} עמודים${out.length-wr.length?`. ל-${out.length-wr.length} הוצאות אין קבלה`:''}`;
+  }catch(err){$('orgst').textContent='לא ניתן ליצור את הקובץ. נסו שוב'}
+  finally{b.disabled=false}
+};
 
 /* ---------- דוחות חודשיים ---------- */
 let reports=[];
@@ -1504,7 +1635,7 @@ function renderSav(exp,inc){
   }else{$('svb').textContent='—';$('svb').classList.remove('neg');$('svbp').textContent='אפשר להגדיר תקציב בהגדרות';$('svbarw').hidden=true}
   /* לפי חודשים, מהחודש הראשון שיש בו תנועות ועד החודש הנוכחי */
   const now=new Date(),by={};
-  allTx.forEach(x=>{if(isPpl(x))return;const d=new Date(x.t),k=d.getFullYear()*12+d.getMonth(),r=by[k]||(by[k]={i:0,e:0});if(x.type==='i')r.i+=x.a;else r.e+=x.a});
+  allTx.forEach(x=>{if(isOff(x))return;const d=new Date(x.t),k=d.getFullYear()*12+d.getMonth(),r=by[k]||(by[k]={i:0,e:0});if(x.type==='i')r.i+=x.a;else r.e+=x.a});
   const ks=Object.keys(by).map(Number),last=now.getFullYear()*12+now.getMonth();
   if(!ks.length){$('svall').textContent=money(0);$('svalln').textContent='';$('svavg').textContent=money(0);$('svavgp').textContent='';$('svchart').innerHTML='';$('svlist').innerHTML='<p class="hint">עדיין אין תנועות.</p>';return}
   const first=Math.min(...ks),months=[];let run=0;
@@ -1642,11 +1773,11 @@ $('ct').addEventListener('keydown',e=>{const el=e.target.closest('[data-cat]');i
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('cv').hidden&&$('ed').hidden&&$('rv').hidden&&$('zv').hidden&&$('sc').hidden){closeCat();return}if(!$('zv').hidden)zvClose();else if(!$('sc').hidden)$('scx').click();else if(!$('rv').hidden)closeRv();else if(!$('ed').hidden)closeEdit();else if(!$('ap').hidden)closeAp()}});
 
 /* ---------- settings ---------- */
-const VIEWS={settings:'v-set',more:'v-more',receipts:'v-rc',discount:'v-disc',prices:'v-pr',goals:'v-gl',reports:'v-rp',import:'v-im',docs:'v-dc',learn:'v-lrn',merchants:'v-mr',retro:'v-rt',reset:'v-rs',subs:'v-sb',funds:'v-fn',close:'v-cl'};
+const VIEWS={settings:'v-set',more:'v-more',receipts:'v-rc',discount:'v-disc',prices:'v-pr',goals:'v-gl',reports:'v-rp',import:'v-im',docs:'v-dc',learn:'v-lrn',merchants:'v-mr',retro:'v-rt',reset:'v-rs',org:'v-org',subs:'v-sb',funds:'v-fn',close:'v-cl'};
 function show(){
   const cur=VIEWS[location.hash.slice(1)]||'v-home';
   $('v-login').hidden=authed||mfaNeed; $('v-mfa').hidden=!mfaNeed;
-  ['v-home','v-set','v-more','v-rc','v-disc','v-pr','v-gl','v-rp','v-im','v-dc','v-lrn','v-mr','v-rt','v-rs','v-sb','v-fn','v-cl'].forEach(id=>{$(id).hidden=!authed||id!==cur});
+  ['v-home','v-set','v-more','v-rc','v-disc','v-pr','v-gl','v-rp','v-im','v-dc','v-lrn','v-mr','v-rt','v-rs','v-org','v-sb','v-fn','v-cl'].forEach(id=>{$(id).hidden=!authed||id!==cur});
   window.scrollTo(0,0);
   if(cur==='v-rc'&&authed){loadReceipts();loadItems()}
   if(cur==='v-pr'&&authed) renderPrices();
@@ -1659,6 +1790,7 @@ function show(){
   if(cur==='v-rs'&&authed) rsInit();
   if(cur==='v-mr'&&authed){$('mrq').value='';renderMr()}
   if(cur==='v-sb'&&authed) loadSubs();
+  if(cur==='v-org'&&authed) loadOrg();
   $('scrnav').hidden=!(authed&&cur==='v-home');document.body.classList.toggle('hasnav',!$('scrnav').hidden);
   if(cur==='v-more'&&authed) moreInfo();
   if(cur==='v-fn'&&authed) loadFunds();
@@ -1681,6 +1813,8 @@ $('nvrp').onclick=()=>{location.hash='reports'};
 $('nvcl').onclick=()=>{clFrom='more';location.hash='close'};
 $('nvsb').onclick=()=>{location.hash='subs'};
 $('nvfn').onclick=()=>{location.hash='funds'};
+$('nvorg').onclick=()=>{location.hash='org'};
+$('orgback').onclick=()=>{location.hash='more'};
 $('sbback').onclick=()=>{location.hash='more'};
 $('fnback').onclick=()=>{location.hash='more'};
 $('clback').onclick=()=>{location.hash=clFrom};
@@ -1864,7 +1998,7 @@ $('xl').onclick=async()=>{
   try{
     const q=await sb.from('tx').select('*').gte('t',s).lt('t',e); if(q.error) throw q.error; let rows=q.data.map(fromRow);
     rows=rows.filter(r=>r.t>=s&&r.t<e&&!r.del).sort((a,b)=>a.t-b.t);
-    const exps=rows.filter(r=>r.type!=='i'&&!isPpl(r)),inc=rows.filter(r=>r.type==='i'&&!isPpl(r)).reduce((t,r)=>t+r.a,0),exp=exps.reduce((t,r)=>t+r.a,0);
+    const exps=rows.filter(r=>r.type!=='i'&&!isOff(r)),inc=rows.filter(r=>r.type==='i'&&!isOff(r)).reduce((t,r)=>t+r.a,0),exp=exps.reduce((t,r)=>t+r.a,0);
     const cat=CATS.map(c=>[c,exps.filter(r=>r.c===c).reduce((t,r)=>t+r.a,0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
     const sum=[['דוח חודשי',$('xm').value],[],['הכנסות',inc],['הוצאות',exp],['יתרה',inc-exp],['יעד הוצאות',target||''],['נשאר מהיעד (שלילי = חריגה)',target?target-exp:''],[],['קטגוריה','סכום','אחוז מההוצאות','יעד לקטגוריה'],...cat.map(([c,v])=>[c,v,{t:'n',v:v/exp,z:'0%'},catT[c]||'']),[],['הכנסות לפי מקור','סכום'],...ICATS.map(c=>[c,rows.filter(r=>r.type==='i'&&r.c===c).reduce((t,r)=>t+r.a,0)]).filter(x=>x[1]>0)];
     const det=[['תאריך','שעה','סוג','קטגוריה','סכום','נרשם על ידי','הערה','קבלה מצורפת'],...rows.map(r=>{const d=new Date(r.t);return[d.toLocaleDateString('en-GB'),d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),r.type==='i'?'הכנסה':'הוצאה',r.c,r.a,r.by||'',r.note||'',r.receipt?'כן':'']})];
