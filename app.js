@@ -7,6 +7,7 @@ const CATS=BASE_CATS.slice(),ICATS=BASE_ICATS.slice();
 let customCats={e:[],i:[]};
 /* חשבונות דו-חודשיים: הסכום מתחלק אוטומטית בין החודש שבו הוזן לחודש שלפניו */
 const SPLIT_CATS=['מים','חשמל','ארנונה','גז'];
+const IMPORT_BY='טבלת אקסל'; /* תנועות שנוספו מייבוא פירוט: נרשמות בשם הזה ולא בשם מי שייבא */
 const DON='תרומה'; /* הוצאה בקטגוריה הזו נרשמת גם בתיק המסמכים, בלשונית התרומות */
 /* הוצאות עבור אנשים: לא נספרות בהוצאות ובהכנסות של המשק, ומוצגות בקוביה נפרדת */
 const P_OUT='עבור אחרים',P_IN='החזר מאחרים',isPpl=x=>x.c===P_OUT||x.c===P_IN;
@@ -120,7 +121,7 @@ async function catchUp(){
 }
 async function addTx(o){
   if(!user){flash('בחרו קודם מי מתעד');return false}
-  const row=o=>({type:o.type,a:o.a,c:o.c,t:o.t,by_name:user,note:o.note||null,rec_id:o.rec_id||null,rec_month:o.rec_month||null,receipt:o.receipt||null,grp:o.grp||null,person:o.person||null,method:o.method||null});
+  const row=r=>({type:r.type,a:r.a,c:r.c,t:r.t,by_name:o.by||user,note:r.note||null,rec_id:r.rec_id||null,rec_month:r.rec_month||null,receipt:r.receipt||null,grp:r.grp||null,person:r.person||null,method:r.method||null});
   const many=Array.isArray(o.parts);
   const q=many?sb.from('tx').insert(o.parts.map(row)).select('id'):sb.from('tx').insert(row(o)).select('id').single();
   const {data,error}=await q;
@@ -312,7 +313,7 @@ function logRow(x){
     const when=d.toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
     const rcb=x.receipt?`<button class="lb" data-act="rcp" data-p="${esc(x.receipt)}" data-id="${id}">קבלה</button>`:'';
     const btns=x.del?`<button class="lb" data-act="restore" data-id="${id}">שחזור</button>`:`<button class="lb" data-act="edit" data-id="${id}">עריכה</button>${rcb}<button class="lb" data-act="del" data-id="${id}">מחיקה</button>`;
-    return `<div class="lg${x.del?' del':''}"><div class="lt"><b>${esc(x.c)}</b><span class="${inc?'pos':''}">${inc?'+':''}${money(x.a)}</span></div>${x.note?`<small>${esc(x.note)}</small>`:''}<small>${when}${x.by?', נרשם על ידי '+esc(x.by):''}</small>${x.editedBy?`<small>נערך על ידי ${esc(x.editedBy)}${x.prev?`, במקור ${money(x.prev.a)} ב${esc(x.prev.c)}`:''}</small>`:''}${x.del?`<small>נמחק על ידי ${esc(x.delBy)||'לא ידוע'}</small>`:''}<div class="acts">${btns}</div></div>`;
+    return `<div class="lg${x.del?' del':''}"><div class="lt"><b>${esc(x.c)}</b><span class="${inc?'pos':''}">${inc?'+':''}${money(x.a)}</span></div>${x.note?`<small>${esc(x.note)}</small>`:''}<small>${when}${x.by?(x.by===IMPORT_BY?', נרשם ממידע בטבלת אקסל':', נרשם על ידי '+esc(x.by)):''}</small>${x.editedBy?`<small>נערך על ידי ${esc(x.editedBy)}${x.prev?`, במקור ${money(x.prev.a)} ב${esc(x.prev.c)}`:''}</small>`:''}${x.del?`<small>נמחק על ידי ${esc(x.delBy)||'לא ידוע'}</small>`:''}<div class="acts">${btns}</div></div>`;
   }
 /* חיפוש בכל התנועות, בכל החודשים: בית עסק או הערה, קטגוריה, שם, מי רשם, או סכום */
 let srTx=[],srQ='',srTimer=0,srSeq=0;
@@ -367,7 +368,7 @@ function openEdit(id){
   $('edd').value=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
   const n=new Date(),mx=x.type==='i'?new Date(n.getFullYear(),n.getMonth()+2,0):n; $('edd').max=mx.getFullYear()+'-'+pad(mx.getMonth()+1)+'-'+pad(mx.getDate());
   $('edn').value=x.note||'';
-  $('edinfo').textContent=(x.type==='i'?'הכנסה':'הוצאה')+(x.by?' שנרשמה על ידי '+x.by:'')+'. בשמירה יירשם שערכתם אותה, והערכים המקוריים יישמרו ביומן.';
+  $('edinfo').textContent=(x.type==='i'?'הכנסה':'הוצאה')+(x.by?(x.by===IMPORT_BY?' שנרשמה ממידע בטבלת אקסל':' שנרשמה על ידי '+x.by):'')+'. בשמירה יירשם שערכתם אותה, והערכים המקוריים יישמרו ביומן.';
   $('ed').hidden=false; $('edamt').focus();
 }
 function edPpl(){const c=$('edc').value;$('edpw').hidden=!(c===P_OUT||c===P_IN);$('edpl').textContent=c===P_IN?'ממי':'עבור מי'}
@@ -789,7 +790,7 @@ $('imadd').onclick=async()=>{
   });
   $('imadd').disabled=true;
   try{
-    if(!(await addTx({parts}))) return;
+    if(!(await addTx({parts,by:IMPORT_BY}))) return;
     /* כלל לכל בית עסק שבחרתם לו קטגוריה, כדי שבפעם הבאה הוא יזוהה לבד */
     const seen=new Set();for(const r of sel){const k=nm(r.name);if(r.type==='e'&&r.c!==P_OUT&&CATS.includes(r.c)&&k&&!seen.has(k)&&rules[k]!==r.c){seen.add(k);await saveRule(r.name,r.c)}}
     const np=sel.filter(r=>r.c===P_OUT||r.c===P_IN).length;
