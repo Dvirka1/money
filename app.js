@@ -1406,20 +1406,22 @@ $('pwf').addEventListener('submit',async e=>{
 
 /* ---------- הוצאות עמותה: נשמרות בנפרד, עם אקסל ו-PDF של הקבלות ---------- */
 let orgRows=[],orgUp=null;
+const HMON=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+/* תקופות של חודשיים: ינואר-פברואר, מרץ-אפריל ... נובמבר-דצמבר */
 function orgPeriods(){
-  const n=new Date(),o=[['all','הכול']];
-  o.push([`y${n.getFullYear()}`,`שנת ${n.getFullYear()}`],[`y${n.getFullYear()-1}`,`שנת ${n.getFullYear()-1}`]);
-  for(let i=0;i<12;i++){const d=new Date(n.getFullYear(),n.getMonth()-i,1);o.push([`m${keyOf(d.getFullYear(),d.getMonth())}`,monthName(d.getFullYear(),d.getMonth())])}
+  const n=new Date(),o=[];let y=n.getFullYear(),m=n.getMonth()-(n.getMonth()%2);
+  for(let i=0;i<12;i++){o.push([`b${y}-${m}`,`${HMON[m]}-${HMON[m+1]} ${y}`]);m-=2;if(m<0){m=10;y--}}
+  o.push([`y${n.getFullYear()}`,`כל שנת ${n.getFullYear()}`],[`y${n.getFullYear()-1}`,`כל שנת ${n.getFullYear()-1}`],['all','הכול']);
   return o;
 }
 function orgRange(v){
+  if(v[0]==='b'){const [y,m]=v.slice(1).split('-').map(Number);return [new Date(y,m,1).getTime(),new Date(y,m+2,1).getTime()]}
   if(v[0]==='y'){const y=+v.slice(1);return [new Date(y,0,1).getTime(),new Date(y+1,0,1).getTime()]}
-  if(v[0]==='m'){const [y,m]=v.slice(1).split('-').map(Number);return [new Date(y,m-1,1).getTime(),new Date(y,m,1).getTime()]}
   return [0,8.64e15];
 }
 const orgLabel=()=>{const o=$('orgp');return o.options[o.selectedIndex]?o.options[o.selectedIndex].text:''};
 async function loadOrg(){
-  if(!$('orgp').options.length){$('orgp').innerHTML=orgPeriods().map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join('');$('orgp').value=`y${new Date().getFullYear()}`}
+  if(!$('orgp').options.length){$('orgp').innerHTML=orgPeriods().map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join('');$('orgp').selectedIndex=0}
   const [s,e]=orgRange($('orgp').value);
   $('orglist').innerHTML='<p class="hint">טוען…</p>';
   const {data,error}=await sb.from('tx').select('id,type,a,c,t,note,receipt,by_name').eq('del',false).ilike('c','%עמותה%').gte('t',s).lt('t',e).order('t',{ascending:true}).limit(2000);
@@ -1435,7 +1437,7 @@ function renderOrg(){
   $('orgb').textContent=so-si>0.005?`נשאר לקבל ${money(Math.round((so-si)*100)/100)}`:si-so>0.005?`הוחזר יותר ב-${money(Math.round((si-so)*100)/100)}`:out.length?'הכול הוחזר':'';
   $('orgpdf').disabled=!out.length;$('orgxl').disabled=!orgRows.length;
   $('orglist').innerHTML=orgRows.map(x=>`<div class="orr" data-id="${esc(x.id)}"><div><b>${esc(x.note||x.c)}</b><br><small>${new Date(x.t).toLocaleDateString('he-IL')} · ${esc(x.c)}${x.type==='e'?(x.receipt?' · יש קבלה':' · <span class="neg">אין קבלה</span>'):''}</small></div><span class="v${x.type==='i'?' pos':''}">${x.type==='i'?'+':''}${money(x.a)}</span>
-    ${x.type==='e'?`<div class="acts">${x.receipt?'<button class="lb" type="button" data-ov>הצגת הקבלה</button>':''}<button class="lb" type="button" data-oa>${x.receipt?'החלפת קבלה':'צירוף קבלה'}</button></div>`:''}</div>`).join('')||'<p class="hint">אין הוצאות עמותה בתקופה הזו. כדי שהוצאה תופיע כאן, בחרו קטגוריה שיש בשמה "עמותה", למשל "דלק - עמותה".</p>';
+    ${x.type==='e'?`<div class="acts">${x.receipt?'<button class="lb" type="button" data-ov>הצגת הקבלה</button>':''}<button class="lb" type="button" data-oa>${x.receipt?'החלפת קבלה':'צירוף קבלה'}</button></div>`:''}</div>`).join('')||'<p class="hint">אין הוצאות עמותה בתקופה הזו. כדי שהוצאה תופיע כאן, בחרו קטגוריה שיש בשמה "עמותה", למשל "הוצאות עמותה".</p>';
 }
 $('orgp').addEventListener('change',loadOrg);
 $('orglist').addEventListener('click',async e=>{
