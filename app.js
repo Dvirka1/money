@@ -7,6 +7,7 @@ const CATS=BASE_CATS.slice(),ICATS=BASE_ICATS.slice();
 let customCats={e:[],i:[]};
 /* חשבונות דו-חודשיים: הסכום מתחלק אוטומטית בין החודש שבו הוזן לחודש שלפניו */
 const SPLIT_CATS=['מים','חשמל','ארנונה','גז'];
+const DON='תרומה'; /* הוצאה בקטגוריה הזו נרשמת גם בתיק המסמכים, בלשונית התרומות */
 /* הוצאות עבור אנשים: לא נספרות בהוצאות ובהכנסות של המשק, ומוצגות בקוביה נפרדת */
 const P_OUT='עבור אחרים',P_IN='החזר מאחרים',isPpl=x=>x.c===P_OUT||x.c===P_IN;
 let allTx=[],pplTx=[],pdir='out',pmeth='ביט';
@@ -124,8 +125,15 @@ async function addTx(o){
   const q=many?sb.from('tx').insert(o.parts.map(row)).select('id'):sb.from('tx').insert(row(o)).select('id').single();
   const {data,error}=await q;
   if(error){flash(error.code==='23505'?'כבר נוסף החודש':'לא ניתן לשמור. בדקו חיבור לאינטרנט');await load();return false}
-  last=many?data[0].id:data.id; goCur(); await load(); return true;
+  last=many?data[0].id:data.id;
+  /* תרומה: נרשמת גם בתיק המסמכים (לשונית התרומות), מקושרת להוצאה */
+  if(!o.noDoc){const rows=many?o.parts.map((p,i)=>({...p,id:data[i].id})):[{...o,id:data.id}];
+    const dn=rows.filter(r=>r.type==='e'&&r.c===DON);
+    if(dn.length){const {error:de}=await sb.from('docs').insert(dn.map(r=>({kind:'donation',title:donTitle(r.note),amount:r.a,d:ymdOf(r.t),tx_id:r.id,path:r.receipt||null,by_name:user})));if(de)flash('התרומה נשמרה בהוצאות, אבל לא נוספה לתיק התרומות')}}
+  goCur(); await load(); return true;
 }
+const ymdOf=t=>{const d=new Date(t);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const donTitle=n=>String(n||'').split(/\s·\s/)[0].trim().slice(0,80)||'תרומה';
 const uuid=()=>(crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)));
 /* חלוקה לשני חודשים: חצי בתאריך של היום, וחצי באותו יום בחודש הקודם (או ביום האחרון שלו) */
 function splitParts(o){
@@ -144,7 +152,8 @@ async function setDel(id,on){
   /* חשבון שחולק לשני חודשים: שני החצאים נמחקים ומשוחזרים יחד */
   const {error}=x&&x.grp?await sb.from('tx').update(p).eq('grp',x.grp):await sb.from('tx').update(p).eq('id',id);
   if(error){flash('לא ניתן לעדכן. בדקו חיבור לאינטרנט');return false}
-  sb.from('receipt_items').update({del:!!on}).eq('tx_id',id).then(()=>{itemsDirty=true}); /* הוצאה שנמחקה לא נספרת בהשוואת המחירים */
+  sb.from('receipt_items').update({del:!!on}).eq('tx_id',id).then(()=>{itemsDirty=true});
+  if(x&&x.c===DON) sb.from('docs').update({del:!!on}).eq('tx_id',id).eq('kind','donation').then(()=>{}); /* הוצאה שנמחקה לא נספרת בהשוואת המחירים */
   await load(); return true;
 }
 async function saveRule(merchant,cat){
@@ -378,6 +387,13 @@ $('edsave').onclick=async()=>{
   const prev=x.prev||{a:x.a,c:x.c,t:x.t,note:x.note||null};
   const {error}=await sb.from('tx').update({a,c,t:nt,note:note||null,person,edited_by:user,edited_t:Date.now(),prev}).eq('id',x.id);
   if(error){flash('לא ניתן לשמור את השינוי. בדקו חיבור לאינטרנט');return}
+  if(x.c===DON||c===DON){
+    if(c===DON&&x.c===DON) await sb.from('docs').update({amount:a,d:ymdOf(nt),title:donTitle(note)}).eq('tx_id',x.id).eq('kind','donation');
+    else if(x.c===DON) await sb.from('docs').update({del:true}).eq('tx_id',x.id).eq('kind','donation');
+    else if(x.type==='e'){const {data:ex}=await sb.from('docs').select('id').eq('tx_id',x.id).eq('kind','donation').limit(1);
+      if(ex&&ex.length) await sb.from('docs').update({del:false,amount:a,d:ymdOf(nt),title:donTitle(note)}).eq('id',ex[0].id);
+      else await sb.from('docs').insert({kind:'donation',title:donTitle(note),amount:a,d:ymdOf(nt),tx_id:x.id,by_name:user})}
+  }
   if(x.receipt&&(c!==x.c||nt!==x.t)){await sb.from('receipt_items').update({cat:c,t:nt}).eq('tx_id',x.id);itemsDirty=true} /* הפירוט עוקב אחרי הקטגוריה והתאריך של ההוצאה */
   /* תיקון קטגוריה של הוצאה עם בית עסק מלמד את הזיהוי להבא */
   const mer=(note||'').split(/\s·\s/)[0].trim();
@@ -1738,6 +1754,7 @@ function buildCats(){
 const cleanList=a=>Array.isArray(a)?a.map(s=>String(s||'').trim()).filter(Boolean).slice(0,60):[];
 function setBase(c,m){
   const e=cleanList(c&&c.e),i=cleanList(c&&c.i),mm=cleanList(m).slice(0,6);
+  if(!e.includes(DON)) e.push(DON);
   const ch=JSON.stringify([e,i])!==JSON.stringify([BASE_CATS,BASE_ICATS]);
   BASE_CATS=e;BASE_ICATS=i;
   if(JSON.stringify(mm)!==JSON.stringify(MEMBERS)){MEMBERS=mm;buildMembers()}
@@ -3430,7 +3447,7 @@ $('rcsave').onclick=async()=>{
   try{
     try{path=await rcUpload()}catch(e){flash('לא ניתן להעלות את התמונה. בדקו חיבור לאינטרנט');return}
     const when=isToday?Date.now():new Date(Y,M-1,D,12).getTime();
-    const ok=await addTx({type:'e',a,c,t:when,note:merchant,receipt:path,person});
+    const ok=await addTx({type:'e',a,c,t:when,note:merchant,receipt:path,person,noDoc:$('rcdk').checked});
     if(!ok){sb.storage.from('receipts').remove([path]);return}
     const txId=last;
     const g=rc.guess,key=(g&&g.hit)||merchant;
