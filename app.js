@@ -1804,7 +1804,7 @@ $('back').onclick=()=>{location.hash='home'};
 $('morebtn').onclick=()=>{location.hash='more'};
 $('mrback').onclick=()=>{location.hash='home'};
 $('nvrc').onclick=()=>{location.hash='receipts'};
-$('nvds').onclick=()=>{location.hash='discount'};
+
 $('nvpr').onclick=()=>{location.hash='prices'};
 $('nvgl').onclick=()=>{location.hash='goals'};
 $('nvim').onclick=()=>{location.hash='import'};
