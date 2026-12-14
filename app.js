@@ -1383,16 +1383,27 @@ function renderFundSum(){
 }
 
 /* ---------- שינוי סיסמה (למשתמש המחובר בלבד) ---------- */
-$('pwshow').addEventListener('change',()=>{const t=$('pwshow').checked?'text':'password';$('pwn').type=t;$('pwr').type=t});
-['pwn','pwr'].forEach(id=>$(id).addEventListener('input',()=>{$('pwerr').textContent=''}));
+$('pwshow').addEventListener('change',()=>{const t=$('pwshow').checked?'text':'password';$('pwc').type=t;$('pwn').type=t;$('pwr').type=t});
+['pwc','pwn','pwr'].forEach(id=>$(id).addEventListener('input',()=>{$('pwerr').textContent=''}));
 $('pwfold').addEventListener('toggle',async()=>{if(!$('pwfold').open)return;const {data}=await sb.auth.getUser();$('pwu').value=data&&data.user?String(data.user.email||'').replace(LOGIN_DOMAIN,''):''});
 $('pwf').addEventListener('submit',async e=>{
   e.preventDefault();
-  const a=$('pwn').value,b=$('pwr').value;
+  const c=$('pwc').value,a=$('pwn').value,b=$('pwr').value;
+  if(!c){$('pwerr').textContent='הקלידו את הסיסמה הנוכחית';$('pwc').focus();return}
   if(a.length<10){$('pwerr').textContent='הסיסמה צריכה להיות לפחות 10 תווים';$('pwn').focus();return}
   if(a!==b){$('pwerr').textContent='שתי הסיסמאות לא זהות';$('pwr').focus();return}
   if(/^(.)\1+$/.test(a)||/^(0123456789|1234567890|password\d*|qwerty\w*)$/i.test(a)){$('pwerr').textContent='הסיסמה פשוטה מדי. בחרו סיסמה אחרת';return}
+  if(a===c){$('pwerr').textContent='זו הסיסמה הנוכחית. בחרו סיסמה אחרת';$('pwn').focus();return}
   $('pwgo').disabled=true;
+  /* בדיקת הסיסמה הנוכחית בחיבור נפרד וזמני, כדי שהחיבור הקיים (ואימות דו-שלבי שלו) לא ישתנה */
+  let okPw=false;
+  try{
+    const {data:me}=await sb.auth.getUser(),em=me&&me.user&&me.user.email;
+    if(em){const chk=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'budget-pwcheck'}});
+      const r=await chk.auth.signInWithPassword({email:em,password:c});okPw=!r.error;
+      if(!r.error) await chk.auth.signOut({scope:'local'});}
+  }catch(err){okPw=false}
+  if(!okPw){$('pwgo').disabled=false;$('pwerr').textContent='הסיסמה הנוכחית לא נכונה';$('pwc').value='';$('pwc').focus();return}
   const {error}=await sb.auth.updateUser({password:a});
   $('pwgo').disabled=false;
   if(error){
@@ -1400,7 +1411,7 @@ $('pwf').addEventListener('submit',async e=>{
     $('pwerr').textContent=/same|different/i.test(m)?'זו הסיסמה הנוכחית. בחרו סיסמה אחרת':/reauth|recent/i.test(m)?'צריך להתחבר מחדש לפני שינוי סיסמה':/weak|pwned|leak/i.test(m)?'הסיסמה חלשה מדי. בחרו סיסמה אחרת':'לא ניתן לשמור. בדקו חיבור ונסו שוב';
     return;
   }
-  $('pwn').value='';$('pwr').value='';$('pwshow').checked=false;$('pwn').type='password';$('pwr').type='password';$('pwfold').open=false;
+  $('pwc').value='';$('pwn').value='';$('pwr').value='';$('pwshow').checked=false;['pwc','pwn','pwr'].forEach(id=>{$(id).type='password'});$('pwfold').open=false;
   flash('הסיסמה עודכנה. בכניסה הבאה משתמשים בסיסמה החדשה');
 });
 

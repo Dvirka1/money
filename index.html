@@ -533,7 +533,9 @@ body.hasnav #toast{bottom:calc(48px + env(safe-area-inset-bottom,0px))}
     <details class="fold" id="pwfold"><summary><span><b>שינוי סיסמה</b><small>בחירת סיסמה חדשה לחשבון שלך</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
     <form id="pwf" style="margin-top:10px">
       <input type="text" autocomplete="username" id="pwu" hidden readonly>
-      <label class="lbl" for="pwn" style="margin-top:0">סיסמה חדשה</label>
+      <label class="lbl" for="pwc" style="margin-top:0">הסיסמה הנוכחית</label>
+      <input class="txt" id="pwc" type="password" autocomplete="current-password" dir="ltr" style="width:100%">
+      <label class="lbl" for="pwn">סיסמה חדשה</label>
       <input class="txt" id="pwn" type="password" autocomplete="new-password" dir="ltr" style="width:100%">
       <label class="lbl" for="pwr">שוב, לאימות</label>
       <input class="txt" id="pwr" type="password" autocomplete="new-password" dir="ltr" style="width:100%">
@@ -915,6 +917,6 @@ body.hasnav #toast{bottom:calc(48px + env(safe-area-inset-bottom,0px))}
   <button type="button" data-scr="people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.2a3.2 3.2 0 0 1 0 6.1M17.5 13.6A5.5 5.5 0 0 1 20.5 19"/></svg><span>אנשים</span></button>
   <button type="button" data-scr="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></svg><span>יעדים</span></button>
 </nav>
-<script src="app.js?v=d242840d7c"></script>
+<script src="app.js?v=995e7809ef"></script>
 </body>
 </html>
