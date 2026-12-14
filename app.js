@@ -1775,11 +1775,11 @@ $('ct').addEventListener('keydown',e=>{const el=e.target.closest('[data-cat]');i
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('cv').hidden&&$('ed').hidden&&$('rv').hidden&&$('zv').hidden&&$('sc').hidden){closeCat();return}if(!$('zv').hidden)zvClose();else if(!$('sc').hidden)$('scx').click();else if(!$('rv').hidden)closeRv();else if(!$('ed').hidden)closeEdit();else if(!$('ap').hidden)closeAp()}});
 
 /* ---------- settings ---------- */
-const VIEWS={settings:'v-set',more:'v-more',receipts:'v-rc',discount:'v-disc',prices:'v-pr',goals:'v-gl',reports:'v-rp',import:'v-im',docs:'v-dc',learn:'v-lrn',merchants:'v-mr',retro:'v-rt',reset:'v-rs',org:'v-org',subs:'v-sb',funds:'v-fn',close:'v-cl'};
+const VIEWS={settings:'v-set',more:'v-more',receipts:'v-rc',prices:'v-pr',goals:'v-gl',reports:'v-rp',import:'v-im',docs:'v-dc',learn:'v-lrn',merchants:'v-mr',retro:'v-rt',reset:'v-rs',org:'v-org',subs:'v-sb',funds:'v-fn',close:'v-cl'};
 function show(){
   const cur=VIEWS[location.hash.slice(1)]||'v-home';
   $('v-login').hidden=authed||mfaNeed; $('v-mfa').hidden=!mfaNeed;
-  ['v-home','v-set','v-more','v-rc','v-disc','v-pr','v-gl','v-rp','v-im','v-dc','v-lrn','v-mr','v-rt','v-rs','v-org','v-sb','v-fn','v-cl'].forEach(id=>{$(id).hidden=!authed||id!==cur});
+  ['v-home','v-set','v-more','v-rc','v-pr','v-gl','v-rp','v-im','v-dc','v-lrn','v-mr','v-rt','v-rs','v-org','v-sb','v-fn','v-cl'].forEach(id=>{$(id).hidden=!authed||id!==cur});
   window.scrollTo(0,0);
   if(cur==='v-rc'&&authed){loadReceipts();loadItems()}
   if(cur==='v-pr'&&authed) renderPrices();
@@ -1825,7 +1825,6 @@ $('glback').onclick=()=>{location.hash='more'};
 $('rpback').onclick=()=>{if(!$('rpview').hidden){rpClose();return}location.hash='more'};
 $('prback').onclick=()=>{location.hash='more'};
 $('rcback').onclick=()=>{location.hash='more'};
-$('dsback').onclick=()=>{location.hash='more'};
 addEventListener('hashchange',show);
 
 async function saveSettings(patch,okMsg){
@@ -2012,21 +2011,6 @@ $('xl').onclick=async()=>{
     const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const lnk=document.createElement('a');lnk.href=url;lnk.download=`budget-${$('xm').value}.xlsx`;document.body.appendChild(lnk);lnk.click();lnk.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
   }catch(err){flash('לא הצלחנו להפיק את הקובץ')}
 };
-
-/* ---------- מחשבון הנחה ---------- */
-const DISC=[18,20,25,30];
-let dsP=null;
-$('dspc').innerHTML=DISC.map(p=>`<button type="button" data-p="${p}" aria-pressed="false">${p}%</button>`).join('');
-function renderDisc(){
-  const a=parseFloat($('dsamt').value)||0,box=$('dsres');
-  document.querySelectorAll('#dspc button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.p===dsP));
-  if(!(a>0)||dsP==null){box.innerHTML=`<p class="hint" style="margin:0">${a>0?'בחרו אחוז הנחה':'הקלידו מחיר ובחרו אחוז הנחה'}</p>`;return}
-  const c=Math.round(a*100),sv=Math.round(c*dsP/100),af=c-sv;
-  box.innerHTML=`<small>מחיר אחרי הנחה של ${dsP}%</small><div class="big">${money2(af/100)}</div><div class="two"><div><small>מחיר לפני הנחה</small><b>${money2(c/100)}</b></div><div><small>חסכון</small><b class="sv">${money2(sv/100)}</b></div></div>`;
-}
-$('dsamt').addEventListener('input',()=>{clean($('dsamt'));renderDisc()});
-$('dspc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;dsP=+b.dataset.p;renderDisc()});
-renderDisc();
 
 /* ---------- קבלות: צילום, קריאה בתוך המכשיר (Tesseract) וזיהוי קטגוריה ---------- */
 /* מילות מפתח לפי קטגוריה. '=' בתחילת מילה: התאמה למילה שלמה בלבד (למילים קצרות). הארוכה ביותר שמתאימה גוברת */
