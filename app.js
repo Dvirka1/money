@@ -1335,8 +1335,8 @@ async function moreInfo(){
 $('mclose').onclick=()=>{clFrom='more';clPick=clDefault();location.hash='close'};
 
 /* ---------- מסך הבית בשלושה מסכים: ראשי, חיסכון, יעדים ---------- */
-const SCR={hero:'*',rem:'main',pending:'main',close:'main',entry:'main',month:'main',people:'main',log:'main',savings:'save',pie:'save',targets:'main',goalsum:'goals',fundsum:'goals'};
-var scr=['main','save','goals'].includes(lget('budget-scr','main'))?lget('budget-scr','main'):'main';
+const SCR={hero:'*',rem:'main',pending:'main',close:'main',entry:'main',month:'main',people:'people',log:'main',savings:'save',pie:'save',targets:'main',goalsum:'goals',fundsum:'goals'};
+var scr=['main','save','people','goals'].includes(lget('budget-scr','main'))?lget('budget-scr','main'):'main';
 function setScr(s,quiet){
   scr=s;lset('budget-scr',s);
   $('v-home').querySelectorAll(':scope>section[data-k]').forEach(el=>{const w=SCR[el.dataset.k]||'main';el.classList.toggle('scroff',w!=='*'&&w!==s)});
