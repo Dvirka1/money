@@ -376,7 +376,7 @@ body.hasnav #toast{bottom:calc(48px + env(safe-area-inset-bottom,0px))}
 <body>
 <main>
 <div id="v-login" hidden><section class="card"><h1 style="margin-bottom:14px">ניהול תקציב</h1>
-<form id="lf"><label class="lbl" for="em">שם משתמש</label><input id="em" class="txt" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" required><label class="lbl" for="pw">סיסמה</label><input id="pw" class="txt" type="password" autocomplete="current-password" dir="ltr" required><button class="btn main" id="lbtn" type="submit">כניסה</button><p class="neg" id="lerr" role="alert"></p></form></section></div>
+<form id="lf"><label class="lbl" for="em">שם משתמש</label><input id="em" class="txt" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" required><label class="lbl" for="pw">סיסמה</label><input id="pw" class="txt" type="password" autocomplete="current-password" dir="ltr" required><button class="btn main" id="lbtn" type="submit">כניסה</button><p class="neg" id="lerr" role="alert"></p></form><p class="hint" style="margin:12px 0 0;text-align:center">שכחתם סיסמה? במכשיר שבו אתם עדיין מחוברים: הגדרות ← שינוי סיסמה.</p></section></div>
 <div id="v-mfa" hidden><section class="card"><h1 style="margin-bottom:8px">אימות דו-שלבי</h1>
 <p class="hint">הקלידו את הקוד בן 6 הספרות מאפליקציית האימות בטלפון.</p>
 <form id="mf"><input id="mcode" class="txt" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" aria-label="קוד אימות" required style="font-size:1.4rem;letter-spacing:.3em;text-align:center"><button class="btn main" id="mbtn" type="submit">אישור</button><p class="neg" id="merr" role="alert"></p></form>
@@ -525,6 +525,21 @@ body.hasnav #toast{bottom:calc(48px + env(safe-area-inset-bottom,0px))}
     <div id="lyrf" hidden style="display:flex;gap:8px;margin-top:8px"><input class="txt" id="lyrn" type="text" maxlength="30" autocomplete="off" aria-label="שם חדש לפריסה" style="flex:1;min-width:0"><button class="btn" id="lyrsave" type="button">שמירה</button></div>
     <ol id="lyl" class="lyl" style="margin-top:12px"></ol>
     <button class="pill" id="lyreset" type="button">איפוס הפריסה לסדר ברירת המחדל</button>
+  </section>
+  <section class="card">
+    <details class="fold" id="pwfold"><summary><span><b>שינוי סיסמה</b><small>בחירת סיסמה חדשה לחשבון שלך</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <form id="pwf" style="margin-top:10px">
+      <input type="text" autocomplete="username" id="pwu" hidden readonly>
+      <label class="lbl" for="pwn" style="margin-top:0">סיסמה חדשה</label>
+      <input class="txt" id="pwn" type="password" autocomplete="new-password" dir="ltr" style="width:100%">
+      <label class="lbl" for="pwr">שוב, לאימות</label>
+      <input class="txt" id="pwr" type="password" autocomplete="new-password" dir="ltr" style="width:100%">
+      <label class="lyv" style="margin-top:8px"><input type="checkbox" id="pwshow"><span>להציג את הסיסמה</span></label>
+      <p class="hint" style="margin:8px 0 0">לפחות 10 תווים. מומלץ משפט קצר שקל לזכור, או סיסמה שהטלפון מציע ושומר.</p>
+      <p class="err" id="pwerr" role="alert" style="color:var(--bad);font-size:.9rem;margin:6px 0 0;min-height:1em"></p>
+      <button class="btn main" id="pwgo" type="submit" style="width:100%;margin-top:6px">שמירת הסיסמה החדשה</button>
+    </form>
+    </details>
   </section>
   <section class="card">
     <h2>אימות דו-שלבי</h2>
@@ -894,6 +909,6 @@ body.hasnav #toast{bottom:calc(48px + env(safe-area-inset-bottom,0px))}
   <button type="button" data-scr="people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.2a3.2 3.2 0 0 1 0 6.1M17.5 13.6A5.5 5.5 0 0 1 20.5 19"/></svg><span>אנשים</span></button>
   <button type="button" data-scr="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></svg><span>יעדים</span></button>
 </nav>
-<script src="app.js?v=6f2d0b4ca4"></script>
+<script src="app.js?v=66ecd48f3f"></script>
 </body>
 </html>

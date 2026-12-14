@@ -1362,6 +1362,28 @@ function renderFundSum(){
   $('fslist').innerHTML=all.map(f=>`<div class="gsr"><div class="tt"><b>${esc(f.name)}</b><span>${money(Math.round(f.saved))} מתוך ${money(f.amt)}</span></div><div class="bar sm"><i style="width:${Math.round(f.p*100)}%"></i></div><small>${money(Math.round(f.monthly))} בחודש · התשלום הבא ב-${dTxt(f.next)}</small></div>`).join('')||'<p class="hint">עדיין אין קופות. אפשר להוסיף ב"ניהול".</p>';
 }
 
+/* ---------- שינוי סיסמה (למשתמש המחובר בלבד) ---------- */
+$('pwshow').addEventListener('change',()=>{const t=$('pwshow').checked?'text':'password';$('pwn').type=t;$('pwr').type=t});
+['pwn','pwr'].forEach(id=>$(id).addEventListener('input',()=>{$('pwerr').textContent=''}));
+$('pwfold').addEventListener('toggle',async()=>{if(!$('pwfold').open)return;const {data}=await sb.auth.getUser();$('pwu').value=data&&data.user?String(data.user.email||'').replace(LOGIN_DOMAIN,''):''});
+$('pwf').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const a=$('pwn').value,b=$('pwr').value;
+  if(a.length<10){$('pwerr').textContent='הסיסמה צריכה להיות לפחות 10 תווים';$('pwn').focus();return}
+  if(a!==b){$('pwerr').textContent='שתי הסיסמאות לא זהות';$('pwr').focus();return}
+  if(/^(.)\1+$/.test(a)||/^(0123456789|1234567890|password\d*|qwerty\w*)$/i.test(a)){$('pwerr').textContent='הסיסמה פשוטה מדי. בחרו סיסמה אחרת';return}
+  $('pwgo').disabled=true;
+  const {error}=await sb.auth.updateUser({password:a});
+  $('pwgo').disabled=false;
+  if(error){
+    const m=String(error.message||'');
+    $('pwerr').textContent=/same|different/i.test(m)?'זו הסיסמה הנוכחית. בחרו סיסמה אחרת':/reauth|recent/i.test(m)?'צריך להתחבר מחדש לפני שינוי סיסמה':/weak|pwned|leak/i.test(m)?'הסיסמה חלשה מדי. בחרו סיסמה אחרת':'לא ניתן לשמור. בדקו חיבור ונסו שוב';
+    return;
+  }
+  $('pwn').value='';$('pwr').value='';$('pwshow').checked=false;$('pwn').type='password';$('pwr').type='password';$('pwfold').open=false;
+  flash('הסיסמה עודכנה. בכניסה הבאה משתמשים בסיסמה החדשה');
+});
+
 /* ---------- דוחות חודשיים ---------- */
 let reports=[];
 const mKey=(y,m)=>y+'-'+pad(m+1),mLabel=k=>{const [y,m]=k.split('-').map(Number);return monthName(y,m-1)};
