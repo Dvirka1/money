@@ -1360,7 +1360,7 @@ var scr=['main','save','people','goals'].includes(lget('budget-scr','main'))?lge
 function setScr(s,quiet){
   scr=s;lset('budget-scr',s);
   $('v-home').querySelectorAll(':scope>section[data-k]').forEach(el=>{const w=SCR[el.dataset.k]||'main';el.classList.toggle('scroff',w!=='*'&&w!==s)});
-  $('scrnav').querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.scr===s)));
+  $('scrnav').querySelectorAll('[data-scr]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.scr===s)));
   if(s==='goals'&&authed){renderGoalSum();renderFundSum()}
   if(!quiet) window.scrollTo(0,0);
 }
@@ -1815,7 +1815,9 @@ $('gear').onclick=()=>{location.hash='settings'};
 $('back').onclick=()=>{location.hash='home'};
 $('morebtn').onclick=()=>{location.hash='more'};
 $('mrback').onclick=()=>{location.hash='home'};
-$('nvrc').onclick=()=>{location.hash='receipts'};
+let rcFrom='more'; /* חזרה מקבלות: למסך שממנו הגיעו */
+$('nvrc').onclick=()=>{rcFrom='more';location.hash='receipts'};
+$('navrc').onclick=()=>{rcFrom='home';location.hash='receipts'};
 
 $('nvpr').onclick=()=>{location.hash='prices'};
 $('nvgl').onclick=()=>{location.hash='goals'};
@@ -1836,7 +1838,7 @@ $('clopen').onclick=()=>{clFrom='home';clPick=clDefault();location.hash='close'}
 $('glback').onclick=()=>{location.hash='more'};
 $('rpback').onclick=()=>{if(!$('rpview').hidden){rpClose();return}location.hash='more'};
 $('prback').onclick=()=>{location.hash='more'};
-$('rcback').onclick=()=>{location.hash='more'};
+$('rcback').onclick=()=>{location.hash=rcFrom};
 addEventListener('hashchange',show);
 
 async function saveSettings(patch,okMsg){
