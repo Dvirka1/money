@@ -488,7 +488,7 @@ if(sb) sb.channel('pending').on('postgres_changes',{event:'*',schema:'public',ta
 async function loadKeys(){
   const {data,error}=await sb.from('shortcut_keys').select('id,name,created_at,last_used').order('created_at');
   if(error){$('scklist').innerHTML='';return}
-  $('scklist').innerHTML=(data||[]).map(k=>`<div class="li"><div><b>${esc(k.name)}</b><br><small>נוצר ${new Date(k.created_at).toLocaleDateString('he-IL')}${k.last_used?' · שימוש אחרון '+new Date(k.last_used).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}):' · עוד לא בשימוש'}</small></div><button class="lb" data-kdel="${k.id}">ביטול</button></div>`).join('');
+  $('scklist').innerHTML=(data||[]).map(k=>`<div class="li"><div><b>${esc(k.name)}</b><br><small>נוצר ${new Date(k.created_at).toLocaleDateString('he-IL')}${k.last_used?' · שימוש אחרון '+new Date(k.last_used).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}):' · עוד לא בשימוש'}</small></div><button class="lb" data-kdel="${esc(k.id)}">ביטול</button></div>`).join('');
   scGuide();
 }
 let scLastKey='';
@@ -1095,8 +1095,8 @@ function renderGoals(){
     let due='';
     if(g.due){const d=new Date(g.due+'T00:00'),mo=(d.getFullYear()-now.getFullYear())*12+d.getMonth()-now.getMonth();
       due=left<=0?'':mo>0?` · עד ${d.toLocaleDateString('he-IL')}: צריך ${money(Math.ceil(left/mo))} בחודש`:` · התאריך (${d.toLocaleDateString('he-IL')}) כבר עבר`}
-    const hist=gOpen===g.id?gmoves.filter(x=>x.goal_id===g.id).map(x=>`<div class="li"><div><b>${sMoney(x.a)}</b>${x.note?' · '+esc(x.note):''}<br><small>${new Date(x.t).toLocaleDateString('he-IL')}${x.by_name?', '+esc(x.by_name):''}</small></div><button class="lb" data-gx="${x.id}">מחיקה</button></div>`).join('')||'<p class="hint">עדיין אין הפקדות.</p>':'';
-    return `<section class="card gl" data-g="${g.id}"><div class="tt"><b>${esc(g.name)}</b><span>${sMoney(s)} מתוך ${money(t)}</span></div>
+    const hist=gOpen===g.id?gmoves.filter(x=>x.goal_id===g.id).map(x=>`<div class="li"><div><b>${sMoney(x.a)}</b>${x.note?' · '+esc(x.note):''}<br><small>${new Date(x.t).toLocaleDateString('he-IL')}${x.by_name?', '+esc(x.by_name):''}</small></div><button class="lb" data-gx="${esc(x.id)}">מחיקה</button></div>`).join('')||'<p class="hint">עדיין אין הפקדות.</p>':'';
+    return `<section class="card gl" data-g="${esc(g.id)}"><div class="tt"><b>${esc(g.name)}</b><span>${sMoney(s)} מתוך ${money(t)}</span></div>
       <div class="bar"><i style="width:${p*100}%"></i></div>
       <small class="hint">${left<=0?'היעד הושג! 🎉':`נשארו ${money(left)} (${Math.round(p*100)}%)`}${due}</small>
       <div class="mv"><div class="amt"><span>₪</span><input data-ga type="text" inputmode="decimal" autocomplete="off" placeholder="סכום" aria-label="סכום להפקדה ל${esc(g.name)}"></div></div>
@@ -1412,7 +1412,8 @@ $('pwf').addEventListener('submit',async e=>{
     return;
   }
   $('pwc').value='';$('pwn').value='';$('pwr').value='';$('pwshow').checked=false;['pwc','pwn','pwr'].forEach(id=>{$(id).type='password'});$('pwfold').open=false;
-  flash('הסיסמה עודכנה. בכניסה הבאה משתמשים בסיסמה החדשה');
+  const so=await sb.auth.signOut({scope:'others'});
+  flash('הסיסמה עודכנה'+(so.error?'. המכשירים האחרים לא נותקו, אפשר לנתק אותם בכפתור למטה':', ושאר המכשירים שלך נותקו'));
 });
 
 /* ---------- הוצאות עמותה: נשמרות בנפרד, עם אקסל ו-PDF של הקבלות ---------- */
@@ -3948,6 +3949,11 @@ function confirmTwice(b,txt){
   b.dataset.orig=b.textContent;b.dataset.armed='1';b.textContent=txt;
   setTimeout(()=>{if(b.dataset.armed){delete b.dataset.armed;b.textContent=b.dataset.orig}},4000);return false;
 }
+$('outoth').onclick=async()=>{
+  const b=$('outoth');if(!sb||!confirmTwice(b,'לחצו שוב לניתוק')) return;
+  b.disabled=true;const {error}=await sb.auth.signOut({scope:'others'});b.disabled=false;
+  flash(error?'לא ניתן לנתק. בדקו חיבור לאינטרנט':'שאר המכשירים נותקו מהחשבון שלך. המכשיר הזה נשאר מחובר');
+};
 $('logout').onclick=async()=>{if(sb){await sb.removeAllChannels();ch=null;await sb.auth.signOut()}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authed)load()});
 applyBg(lget('budget-bg','')); setUser(user); lockMsg();
