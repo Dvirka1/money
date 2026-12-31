@@ -361,24 +361,21 @@ details.more summary{cursor:pointer;color:var(--accent);font-weight:500;font-siz
 .tg .cd{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:7px;vertical-align:1px}
 @media (prefers-reduced-motion:reduce){.ring .ra{transition:none}}
 .scroff{display:none!important}
-/* סרגל תחתון צף: גלולה עם ארבעה מסכים, שם רק למסך הפעיל, ועיגול קבלות צמוד אליה */
-.scrnav{--h:54px;position:fixed;z-index:15;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none}
+/* סרגל תחתון צף: גלולה עם ארבעה מסכים, שם רק למסך הפעיל */
+.scrnav{position:fixed;z-index:15;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none}
 .scrnav[hidden]{display:none}
-.scrnav .np,.scrnav .ns{box-sizing:border-box;height:var(--h);border-radius:999px;pointer-events:auto;box-shadow:0 6px 20px rgba(0,0,0,.18)}
-.scrnav .np{display:flex;gap:4px;padding:3px;background:var(--card);border:1px solid var(--line)}
+.scrnav .np{box-sizing:border-box;height:58px;border-radius:999px;pointer-events:auto;box-shadow:0 6px 20px rgba(0,0,0,.18);display:flex;gap:4px;padding:3px;background:var(--card);border:1px solid var(--line)}
 .scrnav button{display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;border-radius:999px;background:none;color:var(--muted);font:700 .9rem/1 'Heebo',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.scrnav .np button{min-width:46px;height:46px;padding:0 12px;transition:background-color .2s,color .2s}
-.scrnav svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.scrnav .np button{min-width:52px;height:50px;padding:0 13px;transition:background-color .2s,color .2s}
+.scrnav svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .scrnav .np span{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;line-height:1.4;transition:max-width .22s ease-out,opacity .16s,margin .22s ease-out}
 .scrnav button[aria-current="true"]{padding:0 16px;color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .scrnav button[aria-current="true"] span{max-width:90px;opacity:1;margin-inline-start:8px}
-.scrnav .ns{width:var(--h);flex:none;background:var(--accent);color:var(--accent-ink)}
-.scrnav .ns svg{width:24px;height:24px}
 .scrnav button:active{opacity:.75}
 .scrnav button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.scrnav .np button,.scrnav .np span{transition:none}}
-body.hasnav main{padding-bottom:calc(88px + max(14px,env(safe-area-inset-bottom,0px)))}
-body.hasnav #toast{bottom:calc(58px + max(14px,env(safe-area-inset-bottom,0px)))}
+body.hasnav main{padding-bottom:calc(92px + max(14px,env(safe-area-inset-bottom,0px)))}
+body.hasnav #toast{bottom:calc(62px + max(14px,env(safe-area-inset-bottom,0px)))}
 .gsr{padding:10px 0;border-top:1px solid var(--line)}.gsr:first-child{border-top:0;padding-top:4px}
 .gsr .tt{display:flex;justify-content:space-between;gap:8px;font-size:.95rem}.gsr small{color:var(--muted)}
 .orr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
@@ -931,8 +928,8 @@ body.hasnav #toast{bottom:calc(58px + max(14px,env(safe-area-inset-bottom,0px)))
   <button type="button" data-scr="save" aria-label="חיסכון"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>חיסכון</span></button>
   <button type="button" data-scr="people" aria-label="אנשים"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.2a3.2 3.2 0 0 1 0 6.1M17.5 13.6A5.5 5.5 0 0 1 20.5 19"/></svg><span>אנשים</span></button>
   <button type="button" data-scr="goals" aria-label="יעדים"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></svg><span>יעדים</span></button>
-  </div><button class="ns" id="navrc" type="button" aria-label="צילום קבלה" title="צילום קבלה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v2M4 15v2a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-2M3 12h18"/></svg></button>
+  </div>
 </nav>
-<script src="app.js?v=2211245ece"></script>
+<script src="app.js?v=77f77b0a07"></script>
 </body>
 </html>

@@ -1815,9 +1815,7 @@ $('gear').onclick=()=>{location.hash='settings'};
 $('back').onclick=()=>{location.hash='home'};
 $('morebtn').onclick=()=>{location.hash='more'};
 $('mrback').onclick=()=>{location.hash='home'};
-let rcFrom='more'; /* חזרה מקבלות: למסך שממנו הגיעו */
-$('nvrc').onclick=()=>{rcFrom='more';location.hash='receipts'};
-$('navrc').onclick=()=>{rcFrom='home';location.hash='receipts'};
+$('nvrc').onclick=()=>{location.hash='receipts'};
 
 $('nvpr').onclick=()=>{location.hash='prices'};
 $('nvgl').onclick=()=>{location.hash='goals'};
@@ -1838,7 +1836,7 @@ $('clopen').onclick=()=>{clFrom='home';clPick=clDefault();location.hash='close'}
 $('glback').onclick=()=>{location.hash='more'};
 $('rpback').onclick=()=>{if(!$('rpview').hidden){rpClose();return}location.hash='more'};
 $('prback').onclick=()=>{location.hash='more'};
-$('rcback').onclick=()=>{location.hash=rcFrom};
+$('rcback').onclick=()=>{location.hash='more'};
 addEventListener('hashchange',show);
 
 async function saveSettings(patch,okMsg){
